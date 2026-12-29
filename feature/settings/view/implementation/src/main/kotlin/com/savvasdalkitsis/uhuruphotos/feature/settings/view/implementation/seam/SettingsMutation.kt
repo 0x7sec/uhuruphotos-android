@@ -275,7 +275,10 @@ sealed class SettingsMutation(
     })
 
     data class SetLocalServerUrl(val url: String) : SettingsMutation({
-        it.copy(localServerUrl = url)
+        it.copy(
+            localServerUrl = url,
+            isUsingLocalServer = url.isNotBlank() && it.activeServerUrl == url,
+        )
     })
 
     data class SetPublicServerUrl(val url: String) : SettingsMutation({

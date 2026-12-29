@@ -16,6 +16,7 @@ limitations under the License.
 package com.savvasdalkitsis.uhuruphotos.feature.settings.view.implementation.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedTextField
@@ -94,20 +95,22 @@ private fun UrlEditor(
     onSave: (String) -> Unit,
 ) {
     var text by remember(value) { mutableStateOf(value) }
-    OutlinedTextField(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
-        label = { Text(label) },
-        value = text,
-        singleLine = true,
-        onValueChange = { text = it },
-        trailingIcon = {
-            UhuruActionIcon(
-                onClick = { onSave(text) },
-                icon = drawable.ic_save,
-                contentDescription = stringResource(string.save),
-            )
-        },
-    )
+    ) {
+        OutlinedTextField(
+            modifier = Modifier.weight(1f),
+            label = { Text(label) },
+            value = text,
+            singleLine = true,
+            onValueChange = { text = it },
+        )
+        UhuruActionIcon(
+            onClick = { onSave(text) },
+            icon = drawable.ic_save,
+            contentDescription = stringResource(string.save),
+        )
+    }
 }
