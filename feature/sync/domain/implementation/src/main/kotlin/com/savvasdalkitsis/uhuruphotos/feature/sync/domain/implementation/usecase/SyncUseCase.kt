@@ -72,6 +72,9 @@ class SyncUseCase @Inject constructor(
         }
     }
 
+    override fun observeSyncEnabled(): Flow<Boolean> =
+        preferences.observe(enabledKey, false)
+
     override fun setSyncEnabled(enabled: Boolean) {
         preferences.set(enabledKey, enabled)
     }

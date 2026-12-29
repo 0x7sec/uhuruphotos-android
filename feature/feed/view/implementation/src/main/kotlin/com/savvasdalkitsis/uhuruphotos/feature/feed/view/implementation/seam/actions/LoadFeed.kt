@@ -24,6 +24,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.feed.domain.api.model.FeedFetchTy
 import com.savvasdalkitsis.uhuruphotos.feature.feed.view.implementation.seam.FeedActionsContext
 import com.savvasdalkitsis.uhuruphotos.feature.feed.view.implementation.seam.FeedMutation
 import com.savvasdalkitsis.uhuruphotos.feature.feed.view.implementation.seam.FeedMutation.HideMemories
+import com.savvasdalkitsis.uhuruphotos.feature.feed.view.implementation.seam.FeedMutation.HideRequestForCloudSync
 import com.savvasdalkitsis.uhuruphotos.feature.feed.view.implementation.seam.FeedMutation.HideRequestForLocalStoragePermission
 import com.savvasdalkitsis.uhuruphotos.feature.feed.view.implementation.seam.FeedMutation.Loading
 import com.savvasdalkitsis.uhuruphotos.feature.feed.view.implementation.seam.FeedMutation.ShowBatteryOptimizationBanner
@@ -40,7 +41,6 @@ import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobStatusMo
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemsOnDeviceModel.RequiresPermissionsModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.state.toCel
-import com.savvasdalkitsis.uhuruphotos.feature.sync.domain.api.model.SyncStatus.Enabled
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.checkable.SelectionMode
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,7 +49,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -128,17 +127,22 @@ data object LoadFeed : FeedAction() {
                 }
             }
 
-    private fun FeedActionsContext.cloudSyncHeader() =
+    internal fun FeedActionsContext.cloudSyncHeader() =
         combine(
             welcomeUseCase.observeWelcomeStatus(),
-            syncUseCase.observeSyncStatus(),
-        ) { welcomeStatus, syncStatus ->
-            ShowRequestForCloudSync.takeIf {
-                welcomeStatus.hasRemoteAccess
-                        && syncStatus != Enabled
-                        && settingsUIUseCase.getShowBannerAskingForCloudSyncOnFeed()
+            syncUseCase.observeSyncEnabled(),
+        ) { welcomeStatus, syncEnabled ->
+            if (shouldRequestCloudSync(welcomeStatus.hasRemoteAccess, syncEnabled)) {
+                ShowRequestForCloudSync
+            } else {
+                HideRequestForCloudSync
             }
-        }.filterNotNull()
+        }.distinctUntilChanged()
+
+    private fun FeedActionsContext.shouldRequestCloudSync(hasRemoteAccess: Boolean, syncEnabled: Boolean) =
+        hasRemoteAccess
+                && !syncEnabled
+                && settingsUIUseCase.getShowBannerAskingForCloudSyncOnFeed()
 
     private fun FeedActionsContext.showClusters() =
         combine(

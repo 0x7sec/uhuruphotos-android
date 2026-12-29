@@ -15,18 +15,25 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.sync.domain.implementation.usecase
 
+import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.model.ServerTokenModel
 import com.savvasdalkitsis.uhuruphotos.feature.feed.domain.api.usecase.FeedUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaCollectionModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemHashModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemInstanceModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.LocalPermissions
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
 import com.savvasdalkitsis.uhuruphotos.feature.sync.domain.api.model.SyncStatus
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadItem
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadJob
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadStatus
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.usecase.UploadUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.uploads.domain.api.model.Uploads
 import com.savvasdalkitsis.uhuruphotos.feature.uploads.domain.api.usecase.UploadsUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.welcome.domain.api.model.WelcomeStatus
+import com.savvasdalkitsis.uhuruphotos.feature.welcome.domain.api.usecase.WelcomeUseCase
+import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.Preferences
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
@@ -36,6 +43,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncUseCaseTest {
@@ -116,6 +124,41 @@ class SyncUseCaseTest {
             emptyList<UploadItem>(),
             underTest(SyncStatus.Enabled, listOf(processing)).observePendingItems().first(),
         )
+    }
+
+    @Test
+    fun `reports whether cloud sync was enabled from preferences`() = runTest {
+        var enabled = false
+        val preferences: Preferences = mockk {
+            every { observeBoolean("syncEnabledKey", false) } answers { flowOf(enabled) }
+            every { setBoolean("syncEnabledKey", any()) } answers { enabled = arg(1) }
+        }
+        val underTest = SyncUseCase(mockk(), preferences, mockk(), mockk(), mockk())
+
+        assertFalse(underTest.observeSyncEnabled().first())
+
+        underTest.setSyncEnabled(true)
+
+        assertTrue(underTest.observeSyncEnabled().first())
+    }
+
+    @Test
+    fun `keeps sync enabled true while status is unavailable when server cannot be reached`() = runTest {
+        val preferences: Preferences = mockk {
+            every { observeBoolean("syncEnabledKey", false) } returns flowOf(true)
+        }
+        val welcomeUseCase: WelcomeUseCase = mockk {
+            every { observeWelcomeStatus() } returns flowOf(
+                WelcomeStatus(LocalPermissions.Granted, ServerTokenModel.ValidModel("token"))
+            )
+        }
+        val uploadUseCase: UploadUseCase = mockk {
+            every { observeSingleCanUpload() } returns flowOf(UploadCapability.UnableToCheck)
+        }
+        val underTest = SyncUseCase(welcomeUseCase, preferences, mockk(), uploadUseCase, mockk())
+
+        assertEquals(SyncStatus.NotAvailable, underTest.observeSyncStatus().first())
+        assertTrue(underTest.observeSyncEnabled().first())
     }
 
     @Test
