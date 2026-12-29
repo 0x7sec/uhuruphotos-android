@@ -48,6 +48,7 @@ class ServerAutoSelectorTest {
 
         assertEquals(ServerSelectionState.Local(local), state)
         assertEquals(local, serverUseCase.getServerUrl())
+        assertEquals(local, serverUseCase.getLocalServerUrl())
         assertEquals(listOf(local), verified)
     }
 

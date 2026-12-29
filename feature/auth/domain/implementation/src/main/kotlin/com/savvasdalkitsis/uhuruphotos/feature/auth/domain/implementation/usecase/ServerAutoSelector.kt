@@ -56,6 +56,7 @@ class ServerAutoSelector @Inject constructor(
             else -> ServerSelectionState.Public("local server rejected the saved credentials")
         }
         if (next is ServerSelectionState.Local) {
+            serverUseCase.setLocalServerUrl(next.url)
             serverUseCase.setActiveServerUrl(next.url)
         } else {
             serverUseCase.revertToPublicServerUrl()
