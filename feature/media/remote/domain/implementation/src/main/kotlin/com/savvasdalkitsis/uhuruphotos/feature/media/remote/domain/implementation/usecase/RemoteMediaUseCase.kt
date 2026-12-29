@@ -36,6 +36,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementatio
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemDeleteRequestData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemDeletedRequestData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaHashOperationResponseData
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteStatusResponse
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaOperationResponseData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.worker.RemoteMediaItemWorkScheduler
 import com.savvasdalkitsis.uhuruphotos.feature.user.domain.api.usecase.UserUseCase
@@ -164,33 +165,33 @@ class RemoteMediaUseCase @Inject constructor(
 
     private fun shouldTrashLocally(response: Response<RemoteMediaOperationResponseData>) =
         response.code() in 200..299 && response.body()?.status == true
-
-    private fun shouldDeleteLocally(response: Response<RemoteMediaOperationResponseData>) =
-        response.code() == 404
+    private fun shouldDeleteLocally(response: Response<RemoteMediaOperationResponseData>) = response.code() == 404
 
     override fun deleteMediaItems(vararg ids: String) {
-        for (id in ids) {
-            remoteMediaItemWorkScheduler.scheduleMediaItemDeletion(id)
-        }
+        ids.forEach(remoteMediaItemWorkScheduler::scheduleMediaItemDeletion)
     }
 
-    override suspend fun deleteMediaItemNow(id: String): Boolean {
+    override suspend fun deleteMediaItemNow(id: String): Boolean =
+        deleteMediaItemsNow(listOf(id))
+
+    override suspend fun deleteMediaItemsNow(ids: Collection<String>): Boolean {
         val response = remoteMediaService.deleteMediaItemPermanently(
-            RemoteMediaItemDeleteRequestData(
-                mediaHashes = listOf(remoteMediaRepository.contentHashOf(id)),
-            )
+            RemoteMediaItemDeleteRequestData(ids.map { remoteMediaRepository.contentHashOf(it) })
         )
-        if (shouldDeleteLocallyHashed(response)) {
-            remoteMediaRepository.deleteMediaItem(id)
-            return true
-        }
-        return false
+        if (!isSuccessful(response)) return false
+        ids.forEach { remoteMediaRepository.deleteMediaItem(it) }
+        return true
     }
 
-    private fun shouldDeleteLocallyHashed(response: Response<RemoteMediaHashOperationResponseData>) =
-        response.code() == 404 ||
-                (response.code() in 200..299 && response.body()?.status == true)
+    override suspend fun emptyTrashNow(): Boolean {
+        val response = remoteMediaService.emptyTrash()
+        if (!isSuccessful(response)) return false
+        remoteMediaRepository.clearTrash()
+        return true
+    }
 
+    private fun isSuccessful(response: Response<out RemoteStatusResponse>) =
+        response.code() == 404 || response.code() in 200..299 && response.body()?.status == true
 
     override fun restoreMediaItem(id: String) {
         remoteMediaItemWorkScheduler.scheduleMediaItemRestoration(id)

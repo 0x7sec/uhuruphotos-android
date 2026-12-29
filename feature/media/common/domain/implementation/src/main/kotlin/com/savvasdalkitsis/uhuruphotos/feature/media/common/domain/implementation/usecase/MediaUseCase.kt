@@ -286,6 +286,9 @@ class MediaUseCase @Inject constructor(
         id.findRemote?.let { remoteMediaUseCase.restoreMediaItem(it.value) }
     }
 
+    override suspend fun emptyTrash(): Boolean =
+        remoteMediaUseCase.emptyTrashNow()
+
     private suspend fun <T> withUser(action: suspend (RemoteUserModel) -> T): Result<T, Throwable> =
         userUseCase.getRemoteUserOrRefresh().andThenTry {
             action(it)

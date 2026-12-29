@@ -28,6 +28,7 @@ import com.savvasdalkitsis.uhuruphotos.foundation.group.api.model.Group
 import com.savvasdalkitsis.uhuruphotos.foundation.result.api.SimpleResult
 import kotlinx.coroutines.flow.Flow
 
+
 interface MediaUseCase {
 
     fun observeLocalMedia(): Flow<MediaItemsOnDeviceModel>
@@ -57,6 +58,8 @@ interface MediaUseCase {
     fun trashMediaItem(id: MediaIdModel<*>)
 
     fun restoreMediaItem(id: MediaIdModel<*>)
+
+    suspend fun emptyTrash(): Boolean
 
     suspend fun List<MediaCollectionSourceModel>.toMediaCollections(): List<MediaCollectionModel>
 

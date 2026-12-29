@@ -17,6 +17,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementati
 
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaItemResponseData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaItemSummaryContainerResponseData
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaEmptyTrashResponseData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaExistsResponseData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaHashOperationResponseData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemDeleteRequestData
@@ -56,6 +57,9 @@ interface RemoteMediaService {
     suspend fun deleteMediaItemPermanently(
         @Body deleteRequest: RemoteMediaItemDeleteRequestData
     ): Response<RemoteMediaHashOperationResponseData>
+
+    @POST("/api/photosedit/empty-trash/")
+    suspend fun emptyTrash(): Response<RemoteMediaEmptyTrashResponseData>
 
     @GET("/api/exists/{hash}/")
     suspend fun exists(@Path("hash") hash: String): RemoteMediaExistsResponseData

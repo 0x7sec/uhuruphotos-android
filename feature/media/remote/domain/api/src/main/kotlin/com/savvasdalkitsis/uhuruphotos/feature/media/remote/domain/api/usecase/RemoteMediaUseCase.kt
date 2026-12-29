@@ -62,6 +62,10 @@ interface RemoteMediaUseCase {
 
     suspend fun deleteMediaItemNow(id: String): Boolean
 
+    suspend fun deleteMediaItemsNow(ids: Collection<String>): Boolean
+
+    suspend fun emptyTrashNow(): Boolean
+
     fun restoreMediaItem(id: String)
 
     suspend fun processRemoteMediaCollections(
