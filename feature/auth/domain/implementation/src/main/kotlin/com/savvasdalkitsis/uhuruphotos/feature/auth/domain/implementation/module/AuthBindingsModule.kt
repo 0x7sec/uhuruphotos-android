@@ -30,4 +30,12 @@ abstract class AuthBindingsModule {
     @com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.TokenRefreshInterceptor
     abstract fun tokenRefreshInterceptor(tokenRefreshInterceptor: TokenRefreshInterceptor):
             Interceptor
+
+    @Binds
+    abstract fun serverUseCase(serverUseCase: com.savvasdalkitsis.uhuruphotos.feature.auth.domain.implementation.usecase.ServerUseCase):
+            com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
+
+    @Binds
+    abstract fun serverAutoSelectorUseCase(selector: com.savvasdalkitsis.uhuruphotos.feature.auth.domain.implementation.usecase.ServerAutoSelector):
+            com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerAutoSelectorUseCase
 }

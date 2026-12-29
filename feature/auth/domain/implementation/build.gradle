@@ -27,6 +27,7 @@ dependencies {
             project(":foundation:coroutines:api"),
             project(":foundation:http:api"),
             project(":foundation:image:api"),
+            project(":foundation:initializer:api"),
             project(":foundation:lang:api"),
             project(":foundation:launchers:api"),
             project(":foundation:log:api"),
