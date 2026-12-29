@@ -18,13 +18,9 @@ package com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.
 import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.ServerActionsContext
 import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.ServerMutation
 import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.ServerMutation.ChangePasswordTo
-import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.ServerMutation.ChangeServerUrlTo
 import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.ServerMutation.ChangeUsernameTo
 import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.ServerMutation.SetRememberCredentials
-import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.seam.ServerMutation.ShowUrlValidation
 import com.savvasdalkitsis.uhuruphotos.feature.server.view.implementation.ui.ServerState
-import com.savvasdalkitsis.uhuruphotos.foundation.http.api.isValidUrlOrDomain
-import com.savvasdalkitsis.uhuruphotos.foundation.seam.api.andThen
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -34,7 +30,7 @@ data object Load : ServerAction() {
         state: ServerState
     ) = merge(
         serverUseCase.observeServerUrl()
-            .map { ChangeServerUrlTo(it) andThen ShowUrlValidation(it, it.isValidUrlOrDomain) },
+            .map(ServerMutation::SetActiveUrl),
         settingsUseCase.observeLoggingEnabled()
             .map(ServerMutation::SetLoggingEnabled),
         flow {

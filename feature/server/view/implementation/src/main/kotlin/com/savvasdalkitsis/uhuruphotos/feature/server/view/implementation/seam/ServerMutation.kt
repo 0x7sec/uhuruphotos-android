@@ -23,17 +23,6 @@ sealed class ServerMutation(
     mutation: Mutation<ServerState>,
 ) : Mutation<ServerState> by mutation {
 
-    data class ShowUrlValidation(
-        val prefilledUrl: String?,
-        val isValid: Boolean,
-    ) : ServerMutation({
-        it.copy(
-            prefilledUrl = prefilledUrl.orEmpty(),
-            isUrlValid = isValid,
-            isLoggingEnabled = it.isLoggingEnabled,
-        ).shouldAllowLogin()
-    })
-
     data class SetLoading(val isLoading: Boolean) : ServerMutation({
         it.copy(isLoading = isLoading)
     })
@@ -54,7 +43,7 @@ sealed class ServerMutation(
         it.copy(showHelpDialog = false)
     })
 
-    data class SetCurrentUrlTo(val url: String) : ServerMutation({
+    data class SetActiveUrl(val url: String) : ServerMutation({
         it.copy(currentUrl = url).shouldAllowLogin()
     })
 
@@ -74,14 +63,10 @@ sealed class ServerMutation(
         it.copy(isLoggingEnabled = enabled)
     })
 
-    data class ChangeServerUrlTo(val url: String) : ServerMutation({
-        it.copy(prefilledUrl = url, currentUrl = url).shouldAllowLogin()
-    })
-
     data class SetRememberCredentials(val remember: Boolean) : ServerMutation({
         it.copy(rememberCredentials = remember)
     })
 }
 
 private fun ServerState.shouldAllowLogin(): ServerState =
-    copy(allowLogin = username.isNotEmpty() && password.isNotEmpty() && currentUrl.isNotEmpty() && isUrlValid)
+    copy(allowLogin = username.isNotEmpty() && password.isNotEmpty() && currentUrl.isNotEmpty())

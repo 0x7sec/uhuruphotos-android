@@ -42,7 +42,6 @@ internal fun UnsecuredServerConfirmationDialog(
         onYes = {
             action(DismissUnsecuredServerDialog)
             action(Login(
-                allowUnsecuredServers = true,
                 rememberCredentials = state.rememberCredentials,
             ))
         },

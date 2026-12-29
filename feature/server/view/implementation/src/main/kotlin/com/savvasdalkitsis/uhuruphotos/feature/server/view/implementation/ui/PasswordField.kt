@@ -68,7 +68,6 @@ internal fun PasswordField(
         keyboardActions = KeyboardActions(
             onDone = {
                 action(Login(
-                    allowUnsecuredServers = false,
                     rememberCredentials = state.rememberCredentials,
                 ))
             }

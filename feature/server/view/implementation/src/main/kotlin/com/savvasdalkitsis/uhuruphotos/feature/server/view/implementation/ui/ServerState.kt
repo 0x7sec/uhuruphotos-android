@@ -23,14 +23,12 @@ import kotlinx.parcelize.Parcelize
 data class ServerState(
     val isLoading: Boolean = false,
     val isLoggingEnabled: Boolean = false,
-    val prefilledUrl: String = "",
     val currentUrl: String = "",
-    val isUrlValid: Boolean = false,
     val showUnsecureServerConfirmation: Boolean = false,
     val showHelpDialog: Boolean = false,
     val username: String = "",
     @Redacted val password: String = "",
     val allowLogin: Boolean = false,
-    val rememberCredentials: Boolean = false,
+    val rememberCredentials: Boolean = true,
     val passwordVisible: Boolean = false,
 ) : Parcelable
