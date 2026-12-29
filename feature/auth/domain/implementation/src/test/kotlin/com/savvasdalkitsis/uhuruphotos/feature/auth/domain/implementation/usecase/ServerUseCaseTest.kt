@@ -80,6 +80,19 @@ class ServerUseCaseTest {
 
         assertEquals("http://192.168.1.5:8000", flow.first())
     }
+
+    @Test
+    fun `observes the public url when no active url is stored`() = runTest {
+        assertEquals("https://librephotos-2917.0x7sec.com", underTest.observeServerUrl().first())
+    }
+
+    @Test
+    fun `observes the legacy url when the public url is cleared`() = runTest {
+        preferences.values["serverUrl"] = "https://old.example.com"
+        underTest.setPublicServerUrl("")
+
+        assertEquals("https://old.example.com", underTest.observeServerUrl().first())
+    }
 }
 
 private class FakePreferences(

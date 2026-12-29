@@ -20,6 +20,7 @@ import com.savvasdalkitsis.uhuruphotos.foundation.http.api.prefixedWithHttpsIfNe
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.PlainTextPreferences
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.Preferences
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -37,8 +38,10 @@ class ServerUseCase @Inject constructor(
 ) : ServerUseCase {
 
     override fun observeMaybeServerUrl(): Flow<String?> =
-        preferences.observeNullableString(KEY_ACTIVE, defaultValue = "")
-            .map { it?.trim()?.ifBlank { null } }
+        combine(
+            preferences.observeNullableString(KEY_ACTIVE, defaultValue = ""),
+            observePublicServerUrl(),
+        ) { active, public -> active?.trim()?.ifBlank { null } ?: public }
             .distinctUntilChanged()
 
     override fun observeServerUrl(): Flow<String> = observeMaybeServerUrl().map { it.orEmpty() }
@@ -55,9 +58,10 @@ class ServerUseCase @Inject constructor(
             .distinctUntilChanged()
 
     override fun observePublicServerUrl(): Flow<String?> =
-        preferences.observeNullableString(KEY_PUBLIC, defaultValue = "")
-            .map { it?.trim()?.ifBlank { null } }
-            .map { it ?: DEFAULT_PUBLIC_SERVER_URL }
+        combine(
+            preferences.observeNullableString(KEY_PUBLIC, defaultValue = ""),
+            preferences.observeNullableString(KEY_LEGACY, defaultValue = ""),
+        ) { public, legacy -> resolvePublicUrl(public, legacy) }
             .distinctUntilChanged()
 
     override fun getLocalServerUrl(): String? = trimmed(KEY_LOCAL)
@@ -84,6 +88,9 @@ class ServerUseCase @Inject constructor(
     override suspend fun revertToPublicServerUrl() {
         preferences.remove(KEY_ACTIVE)
     }
+
+    private fun resolvePublicUrl(public: String?, legacy: String?): String =
+        normalize(public?.trim()?.ifBlank { null } ?: legacy?.trim()?.ifBlank { null } ?: DEFAULT_PUBLIC_SERVER_URL)
 
     private fun publicUrl(): String? =
         trimmed(KEY_PUBLIC)?.let(::normalize)
