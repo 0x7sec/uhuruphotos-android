@@ -5,6 +5,9 @@ plugins {
 
 android {
     namespace 'com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation'
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -20,16 +23,26 @@ dependencies {
             project(":feature:local:domain:api"),
             project(":feature:local:view:api"),
             project(":feature:media:common:domain:api"),
+            project(":feature:media:common:view:api"),
             project(":feature:media:local:domain:api"),
             project(":feature:people:view:api"),
             project(":feature:portfolio:domain:api"),
+            project(":feature:server:view:api"),
             project(":feature:settings:domain:api"),
+            project(":feature:upload:domain:api"),
+            project(":feature:upload:view:api"),
             project(":foundation:date:api"),
             project(":foundation:icons:api"),
             project(":foundation:navigation:api"),
             project(":foundation:preferences:api"),
+            project(":foundation:seam:api"),
             project(":foundation:toaster:api"),
+            project(":foundation:ui:api"),
             project(":foundation:strings:api"),
     )
     ksp libs.autodagger.ksp
+    testImplementation(
+            libs.bundles.test,
+            libs.bundles.ui.test,
+    )
 }

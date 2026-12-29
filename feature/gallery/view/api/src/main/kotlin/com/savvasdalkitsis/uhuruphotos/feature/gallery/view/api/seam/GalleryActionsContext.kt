@@ -15,12 +15,15 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam
 
+
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.CollageDisplayState
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.PredefinedCollageDisplayState
+import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.GalleryMutation.ClearSelection
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.GalleryMutation.Loading
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryDetailsState
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GallerySortingState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.state.CelState
 import com.savvasdalkitsis.uhuruphotos.foundation.navigation.api.Navigator
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.PlainTextPreferences
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.Preferences
@@ -59,8 +62,18 @@ class GalleryActionsContext @AssistedInject constructor(
 
     private val _loading = MutableSharedFlow<GalleryMutation>()
     val loading: Flow<GalleryMutation> get() = _loading
+    val selectionList = CelSelectionList()
     var galleryId by Delegates.notNull<GalleryId>()
     private val sortingKey get() = "gallerySorting::${galleryId.serializationUniqueId}"
+
+    suspend fun clearSelection() {
+        selectionList.clear()
+        _loading.emit(ClearSelection)
+    }
+
+    suspend fun selectCel(cel: CelState) = selectionList.select(cel.mediaItem.id)
+
+    suspend fun deselectCel(cel: CelState) = selectionList.deselect(cel.mediaItem.id)
 
     fun observeSorting(): Flow<GallerySortingState> =
         preferences.observe(sortingKey, GallerySortingState.default)

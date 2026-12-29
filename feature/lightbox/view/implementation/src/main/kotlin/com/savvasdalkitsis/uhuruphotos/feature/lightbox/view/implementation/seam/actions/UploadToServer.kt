@@ -1,5 +1,5 @@
 /*
-Copyright 2023 Savvas Dalkitsis
+Copyright 2024 Savvas Dalkitsis
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.ShowUpsellDialog
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.SingleMediaItemState
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel.LOCAL_ONLY
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability.CanUpload
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability.CannotUpload
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability.NotSetUpWithAServer
@@ -36,15 +37,24 @@ data class UploadToServer(val mediaItemState: SingleMediaItemState) : LightboxAc
         state: LightboxState,
     ) = flow {
         val id = mediaItemState.id.findLocals.firstOrNull()
-        if (id != null) {
+        if (id != null && mediaItemState.mediaItemSyncState == LOCAL_ONLY) {
             emit(Loading)
             when (uploadUseCase.canUpload()) {
-                CanUpload -> uploadUseCase.markAsUploading(items = arrayOf(UploadItem(id.value, id.contentUri)))
+                CanUpload -> {
+                    publishToFeed(id.value, id.folderId)
+                    uploadUseCase.markAsUploading(items = arrayOf(UploadItem(id.value, id.contentUri)))
+                }
                 CannotUpload -> emit(ShowCannotUploadDialog)
                 UnableToCheck -> emit(ShowCannotCheckUploadStatusDialog)
                 NotSetUpWithAServer -> emit(ShowUpsellDialog(true))
             }
             emit(FinishedLoading)
+        }
+    }
+
+    private fun LightboxActionsContext.publishToFeed(value: Long, folderId: Int) {
+        if (localAlbumFolderId != null && folderId !in portfolioUseCase.getPublishedFolderIds()) {
+            portfolioUseCase.publishItemToPortfolio(value, folderId, true)
         }
     }
 }

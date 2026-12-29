@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.Collage
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.CollageDisplayActionButton
+import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.CelLongPressed
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.ChangeCollageDisplay
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.ChangeGallerySorting
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.GalleryAction
@@ -35,6 +36,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.Pers
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.SelectedCel
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.SwipeToRefresh
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryState
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.state.CelSelectionModeState
 import com.savvasdalkitsis.uhuruphotos.feature.people.view.api.ui.PeopleBanner
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.SharedElementId
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.sharedElement
@@ -90,6 +92,8 @@ fun SharedTransitionScope.Gallery(
             Collage(
                 contentPadding = contentPadding,
                 state = state.collageState,
+                showSelectionHeader = state.hasSelection,
+                celsSelectionMode = CelSelectionModeState.CHECKABLE,
                 collageHeader = state.people.takeIf { it.isNotEmpty() }?.let {
                     {
                         PeopleBanner(
@@ -102,6 +106,9 @@ fun SharedTransitionScope.Gallery(
                 emptyContent = emptyContent,
                 onCelSelected = { cel ->
                     action(SelectedCel(cel))
+                },
+                onCelLongPressed = { cel ->
+                    action(CelLongPressed(cel))
                 },
                 onChangeDisplay = { action(ChangeCollageDisplay(it)) },
             )

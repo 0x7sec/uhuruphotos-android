@@ -27,4 +27,7 @@ data class LocalAlbumState(
     val albumId: Int? = null,
     val deniedPermissions: ImmutableList<String> = persistentListOf(),
     val contributingToPortfolio: Boolean? = null,
+    val showCannotUploadDialog: Boolean = false,
+    val showCannotCheckUploadStatusDialog: Boolean = false,
+    val showUpsellDialog: Boolean = false,
 ) : Parcelable

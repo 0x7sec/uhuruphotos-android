@@ -35,20 +35,29 @@ import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.GalleryAction
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.Gallery
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryState
+import com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.seam.actions.BackupSelectedCels
+import com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.seam.actions.DismissUploadDialogs
 import com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.seam.actions.LocalAlbumAction
+import com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.seam.actions.Login
 import com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.seam.actions.SetContributingToPortfolio
 import com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.ui.state.LocalAlbumState
+import com.savvasdalkitsis.uhuruphotos.feature.upload.view.api.ui.UploadErrorDialog
+import com.savvasdalkitsis.uhuruphotos.feature.upload.view.api.ui.state.UploadErrorDialogModeState
 import com.savvasdalkitsis.uhuruphotos.foundation.seam.api.Either
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.SharedElementId
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.sharedElement
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.NoContent
+import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.dialogs.UpsellDialog
+import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruActionIcon
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruToggleableActionIcon
 import dev.shreyaspatil.permissionflow.compose.rememberPermissionFlowRequestLauncher
 import org.jetbrains.compose.resources.stringResource
 import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
+import uhuruphotos_android.foundation.icons.api.generated.resources.ic_cloud_upload
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_feed
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.grant_permissions
+import uhuruphotos_android.foundation.strings.api.generated.resources.media_sync_status_uploading
 import uhuruphotos_android.foundation.strings.api.generated.resources.missing_permissions
 import uhuruphotos_android.foundation.strings.api.generated.resources.no_media
 
@@ -57,62 +66,124 @@ fun SharedTransitionScope.LocalAlbumPage(
     state: Pair<GalleryState, LocalAlbumState>,
     action: (Either<GalleryAction, LocalAlbumAction>) -> Unit
 ) {
-    val permissionLauncher = rememberPermissionFlowRequestLauncher()
     val galleryState = state.first
     val albumState = state.second
-    val albumId = albumState.albumId
 
-    Box(Modifier
-        .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background))
-    {
-        Gallery(
-            modifier = Modifier
-                .then(if (albumId != null) {
-                    Modifier.sharedElement(SharedElementId.localAlbum(albumId))
-                } else {
-                    Modifier
-                }),
-            titleSharedElementId = albumId?.let { SharedElementId.localAlbumTitle(it) },
-            state = galleryState,
-            action = { action(Either.Left(it)) },
-            additionalActionBarContent = {
-                albumState.contributingToPortfolio?.let { contributing ->
-                    UhuruToggleableActionIcon(
-                        onClick = {
-                            action(Either.Right(SetContributingToPortfolio(!contributing)))
-                        },
-                        icon = drawable.ic_feed,
-                        selected = contributing,
-                    )
-                }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        LocalAlbumGallery(galleryState, albumState, action)
+        UploadDialogs(albumState, action)
+    }
+}
+
+@Composable
+private fun SharedTransitionScope.LocalAlbumGallery(
+    galleryState: GalleryState,
+    albumState: LocalAlbumState,
+    action: (Either<GalleryAction, LocalAlbumAction>) -> Unit,
+) {
+    val albumId = albumState.albumId
+    Gallery(
+        modifier = Modifier.then(
+            if (albumId != null) {
+                Modifier.sharedElement(SharedElementId.localAlbum(albumId))
+            } else {
+                Modifier
+            }
+        ),
+        titleSharedElementId = albumId?.let { SharedElementId.localAlbumTitle(it) },
+        state = galleryState,
+        action = { action(Either.Left(it)) },
+        additionalActionBarContent = {
+            AlbumActionBarContent(galleryState, albumState) { action(Either.Right(it)) }
+        },
+        emptyContent = {
+            EmptyAlbumContent(albumState)
+        },
+    )
+}
+
+@Composable
+private fun AlbumActionBarContent(
+    galleryState: GalleryState,
+    albumState: LocalAlbumState,
+    action: (LocalAlbumAction) -> Unit,
+) {
+    if (galleryState.hasSelection) {
+        UhuruActionIcon(
+            onClick = {
+                action(BackupSelectedCels(galleryState.selectedCels.map { it.mediaItem.id }.toSet()))
             },
-            emptyContent = {
-                if (albumState.deniedPermissions.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            verticalArrangement = spacedBy(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(text = stringResource(string.missing_permissions))
-                            Button(
-                                onClick = {
-                                    permissionLauncher.launch(albumState.deniedPermissions.toTypedArray())
-                                },
-                            ) {
-                                Text(text = stringResource(string.grant_permissions))
-                            }
-                        }
-                    }
-                } else {
-                    NoContent(string.no_media)
+            icon = drawable.ic_cloud_upload,
+            contentDescription = stringResource(string.media_sync_status_uploading),
+        )
+    } else {
+        albumState.contributingToPortfolio?.let { contributing ->
+            UhuruToggleableActionIcon(
+                onClick = {
+                    action(SetContributingToPortfolio(!contributing))
+                },
+                icon = drawable.ic_feed,
+                selected = contributing,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyAlbumContent(albumState: LocalAlbumState) {
+    val permissionLauncher = rememberPermissionFlowRequestLauncher()
+    if (albumState.deniedPermissions.isNotEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                verticalArrangement = spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(text = stringResource(string.missing_permissions))
+                Button(
+                    onClick = {
+                        permissionLauncher.launch(albumState.deniedPermissions.toTypedArray())
+                    },
+                ) {
+                    Text(text = stringResource(string.grant_permissions))
                 }
             }
+        }
+    } else {
+        NoContent(string.no_media)
+    }
+}
+
+@Composable
+private fun UploadDialogs(
+    albumState: LocalAlbumState,
+    action: (Either<GalleryAction, LocalAlbumAction>) -> Unit,
+) {
+    if (albumState.showCannotUploadDialog) {
+        UploadErrorDialog(
+            mode = UploadErrorDialogModeState.NOT_ALLOWED,
+            onDismiss = { action(Either.Right(DismissUploadDialogs)) },
         )
+    }
+    if (albumState.showCannotCheckUploadStatusDialog) {
+        UploadErrorDialog(
+            mode = UploadErrorDialogModeState.ERROR_CHECKING,
+            onDismiss = { action(Either.Right(DismissUploadDialogs)) },
+        )
+    }
+    if (albumState.showUpsellDialog) {
+        UpsellDialog(
+            onDismiss = { action(Either.Right(DismissUploadDialogs)) },
+        ) {
+            action(Either.Right(Login))
+        }
     }
 }

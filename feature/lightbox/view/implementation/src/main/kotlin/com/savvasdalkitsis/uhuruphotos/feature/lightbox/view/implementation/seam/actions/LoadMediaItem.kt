@@ -79,6 +79,7 @@ data class LoadMediaItem(
     ) = merge(
         flow {
             currentMediaId.emit(actionMediaId)
+            localAlbumFolderId = (sequenceDataSource as? LocalAlbumModel)?.albumId
             emit(ShowMedia(listOf(actionMediaId.toSingleMediaItemState(mediaHash = actionMediaItemHash)), 0))
 
             if (sequenceDataSource == TrashModel) {

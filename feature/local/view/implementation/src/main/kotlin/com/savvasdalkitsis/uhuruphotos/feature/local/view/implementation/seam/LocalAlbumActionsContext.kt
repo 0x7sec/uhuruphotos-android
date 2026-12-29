@@ -17,6 +17,8 @@ package com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.seam
 
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.usecase.LocalMediaUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.portfolio.domain.api.usecase.PortfolioUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.usecase.UploadUseCase
+import com.savvasdalkitsis.uhuruphotos.foundation.navigation.api.Navigator
 import usecase.ToasterUseCase
 import javax.inject.Inject
 import kotlin.properties.Delegates
@@ -24,7 +26,10 @@ import kotlin.properties.Delegates
 class LocalAlbumActionsContext @Inject constructor(
     val localMediaUseCase: LocalMediaUseCase,
     val portfolioUseCase: PortfolioUseCase,
+    val uploadUseCase: UploadUseCase,
+    val navigator: Navigator,
     val toaster: ToasterUseCase,
 ) {
     var galleryId by Delegates.notNull<Int>()
+    var clearSelection: suspend () -> Unit = {}
 }

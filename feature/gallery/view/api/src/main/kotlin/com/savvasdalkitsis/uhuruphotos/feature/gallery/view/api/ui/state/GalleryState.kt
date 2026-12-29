@@ -19,10 +19,13 @@ import android.os.Parcelable
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.CollageState
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.state.CelState
 import com.savvasdalkitsis.uhuruphotos.feature.people.view.api.ui.state.PersonState
+import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.checkable.SelectionMode
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.text.state.Title
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.parcelize.Parcelize
 
 @Immutable
@@ -35,4 +38,10 @@ data class GalleryState(
     val people: ImmutableList<PersonState> = persistentListOf(),
     val sorting: GallerySortingState? = null,
     val showDeleteConfirmation: Boolean = false,
-) : Parcelable
+) : Parcelable {
+    val selectedCels: ImmutableList<CelState> = collageState.clusters.flatMap { cluster ->
+        cluster.cels.filter { cel -> cel.selectionMode == SelectionMode.SELECTED }
+    }.toImmutableList()
+
+    val hasSelection: Boolean = selectedCels.isNotEmpty()
+}

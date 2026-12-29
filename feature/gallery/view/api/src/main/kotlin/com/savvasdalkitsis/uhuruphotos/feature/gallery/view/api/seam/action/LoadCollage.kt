@@ -39,14 +39,15 @@ data class LoadCollage(val id: GalleryId) : GalleryAction() {
             combine(
                 galleryDetailsStateFlow(id.id),
                 observeSorting(),
-            ) { galleryDetails, sorting ->
+                selectionList.ids,
+            ) { galleryDetails, sorting, selectedIds ->
                 galleryDetails.copy(
                     clusterStates = when (sorting) {
                         GallerySortingState.DATE_DESC -> galleryDetails.clusterStates.descending()
                         GallerySortingState.DATE_ASC -> galleryDetails.clusterStates.ascending()
                     }.toImmutableList()
-                )
-            }.map(GalleryMutation::ShowGallery),
+                ) to selectedIds
+            }.map { (details, selectedIds) -> GalleryMutation.ShowGallery(details, selectedIds) },
             observeSorting()
                 .map { GalleryMutation.ShowGallerySorting(it.takeIf { shouldShowSortingAction }) },
             loading,

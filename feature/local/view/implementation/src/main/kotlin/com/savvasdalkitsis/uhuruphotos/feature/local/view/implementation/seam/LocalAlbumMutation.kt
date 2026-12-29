@@ -39,4 +39,27 @@ sealed class LocalAlbumMutation(
     data class DisplayContributingToPortfolio(val contributingToPortfolio: Boolean) : LocalAlbumMutation({
         it.copy(contributingToPortfolio = contributingToPortfolio)
     })
+
+    data object ShowCannotUploadDialog : LocalAlbumMutation({
+        it.copy(showCannotUploadDialog = true, showUpsellDialog = false)
+    })
+
+    data object ShowCannotCheckUploadStatusDialog : LocalAlbumMutation({
+        it.copy(showCannotCheckUploadStatusDialog = true, showUpsellDialog = false)
+    })
+
+    data class ShowUpsellDialog(val show: Boolean) : LocalAlbumMutation({
+        it.copy(
+            showUpsellDialog = show,
+            showCannotUploadDialog = false,
+            showCannotCheckUploadStatusDialog = false,
+        )
+    })
+
+    data object HideUploadDialogs : LocalAlbumMutation({
+        it.copy(
+            showCannotUploadDialog = false,
+            showCannotCheckUploadStatusDialog = false,
+        )
+    })
 }

@@ -20,6 +20,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.GalleryMuta
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.navigation.LightboxNavigationRoute
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.state.CelState
+import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.checkable.SelectionMode
 import kotlinx.coroutines.flow.flow
 
 data class SelectedCel(
@@ -28,11 +29,15 @@ data class SelectedCel(
     override fun GalleryActionsContext.handle(
         state: GalleryState
     ) = flow<GalleryMutation> {
-        navigator.navigateTo(
-            LightboxNavigationRoute(
-                mediaItem = cel.mediaItem,
-                lightboxSequenceDataSource = lightboxSequenceDataSource(galleryId.id),
+        when {
+            !state.hasSelection -> navigator.navigateTo(
+                LightboxNavigationRoute(
+                    mediaItem = cel.mediaItem,
+                    lightboxSequenceDataSource = lightboxSequenceDataSource(galleryId.id),
+                )
             )
-        )
+            cel.selectionMode == SelectionMode.SELECTED -> deselectCel(cel)
+            else -> selectCel(cel)
+        }
     }
 }

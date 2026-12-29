@@ -55,6 +55,7 @@ sealed class LightboxSequenceDataSourceModel(
     @Parcelize
     @Serializable
     data class LocalAlbumModel(val albumId: Int) : LightboxSequenceDataSourceModel(
+        showMediaSyncState = true,
         shouldShowDeleteButton = true,
     )
     @Parcelize

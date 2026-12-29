@@ -19,6 +19,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.Collage
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryDetailsState
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GallerySortingState
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryState
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
 import com.savvasdalkitsis.uhuruphotos.foundation.seam.api.Mutation
 import kotlinx.collections.immutable.toImmutableList
 
@@ -26,13 +27,16 @@ sealed class GalleryMutation(
     mutation: Mutation<GalleryState>,
 ) : Mutation<GalleryState> by mutation {
 
-    data class ShowGallery(val galleryDetailsState: GalleryDetailsState) : GalleryMutation({
+    data class ShowGallery(
+        val galleryDetailsState: GalleryDetailsState,
+        val selectedIds: Set<MediaIdModel<*>> = emptySet(),
+    ) : GalleryMutation({
         it.copy(
             title = galleryDetailsState.title,
             people = galleryDetailsState.people.toImmutableList(),
             collageState = it.collageState.copy(
                 isEmpty = galleryDetailsState.clusterStates.isEmpty(),
-                clusters = galleryDetailsState.clusterStates.toImmutableList(),
+                clusters = galleryDetailsState.clusterStates.mapClusterCels(selectedIds),
             )
         )
     })
@@ -52,5 +56,17 @@ sealed class GalleryMutation(
 
     data class ShowGallerySorting(val sorting: GallerySortingState?) : GalleryMutation({
         it.copy(sorting = sorting)
+    })
+
+    data class SelectionChanged(val selectedIds: Set<MediaIdModel<*>>) : GalleryMutation({
+        it.copy(collageState = it.collageState.copy(
+            clusters = it.collageState.clusters.mapClusterCels(selectedIds),
+        ))
+    })
+
+    data object ClearSelection : GalleryMutation({
+        it.copy(collageState = it.collageState.copy(
+            clusters = it.collageState.clusters.mapClusterCels(emptySet()).toImmutableList(),
+        ))
     })
 }

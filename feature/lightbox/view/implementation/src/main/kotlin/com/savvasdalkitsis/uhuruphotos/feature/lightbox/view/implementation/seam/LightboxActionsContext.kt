@@ -111,6 +111,7 @@ class LightboxActionsContext @Inject constructor(
 ) {
 
     var mediaItemTypeState = MediaItemTypeState.default
+    var localAlbumFolderId: Int? = null
     val currentMediaId = MutableSharedFlow<MediaIdModel<*>>(1)
 
     fun deletionCategory(item: SingleMediaItemState) = when {

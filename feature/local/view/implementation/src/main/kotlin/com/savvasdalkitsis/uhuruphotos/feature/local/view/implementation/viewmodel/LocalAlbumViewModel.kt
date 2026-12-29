@@ -47,6 +47,12 @@ internal class LocalAlbumViewModel @Inject constructor(
     GalleryState() to LocalAlbumState(),
 ) {
 
+    init {
+        localAlbumActionsContext.clearSelection = {
+            localAlbumPageActionsContext.galleryActionsContext.clearSelection()
+        }
+    }
+
     override fun onRouteSet(route: LocalAlbumNavigationRoute) {
         val albumId = route.albumId
         action(Either.Right(Load(albumId)))
