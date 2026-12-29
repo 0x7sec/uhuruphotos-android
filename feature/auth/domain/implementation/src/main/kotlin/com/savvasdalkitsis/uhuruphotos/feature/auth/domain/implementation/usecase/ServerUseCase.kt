@@ -19,34 +19,79 @@ import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUse
 import com.savvasdalkitsis.uhuruphotos.foundation.http.api.prefixedWithHttpsIfNeeded
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.PlainTextPreferences
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.Preferences
-import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.get
-import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.observe
-import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.set
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterNot
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import se.ansman.dagger.auto.AutoBind
 import javax.inject.Inject
 
-@AutoBind
+const val DEFAULT_PUBLIC_SERVER_URL = "https://librephotos-2917.0x7sec.com"
+
+private const val KEY_LOCAL = "localServerUrl"
+private const val KEY_PUBLIC = "publicServerUrl"
+private const val KEY_LEGACY = "serverUrl"
+private const val KEY_ACTIVE = "activeServerUrl"
+
 class ServerUseCase @Inject constructor(
     @PlainTextPreferences
     private val preferences: Preferences,
 ) : ServerUseCase {
-    private val key = "serverUrl"
 
-    override fun observeMaybeServerUrl(): Flow<String?> = preferences
-        .observe<String?>(key, defaultValue = null)
-        .map { it?.trim()?.ifBlank { null } }
+    override fun observeMaybeServerUrl(): Flow<String?> =
+        preferences.observeNullableString(KEY_ACTIVE, defaultValue = "")
+            .map { it?.trim()?.ifBlank { null } }
+            .distinctUntilChanged()
 
-    override fun observeServerUrl(): Flow<String> = observeMaybeServerUrl()
-        .filterNot { it.isNullOrEmpty() }
-        .filterNotNull()
+    override fun observeServerUrl(): Flow<String> = observeMaybeServerUrl().map { it.orEmpty() }
 
-    override fun getServerUrl(): String? = preferences.get<String?>(key)?.trim()
+    override fun getServerUrl(): String? = trimmed(KEY_ACTIVE) ?: publicUrl()
 
     override suspend fun setServerUrl(serverUrl: String) {
-        preferences.set(key, serverUrl.prefixedWithHttpsIfNeeded.removeSuffix("/"))
+        setActiveServerUrl(serverUrl)
     }
+
+    override fun observeLocalServerUrl(): Flow<String?> =
+        preferences.observeNullableString(KEY_LOCAL, defaultValue = "")
+            .map { it?.trim()?.ifBlank { null } }
+            .distinctUntilChanged()
+
+    override fun observePublicServerUrl(): Flow<String?> =
+        preferences.observeNullableString(KEY_PUBLIC, defaultValue = "")
+            .map { it?.trim()?.ifBlank { null } }
+            .map { it ?: DEFAULT_PUBLIC_SERVER_URL }
+            .distinctUntilChanged()
+
+    override fun getLocalServerUrl(): String? = trimmed(KEY_LOCAL)
+
+    override fun getPublicServerUrl(): String? = publicUrl()
+
+    override fun getActiveServerUrl(): String? = trimmed(KEY_ACTIVE)
+
+    override fun observeActiveServerUrl(): Flow<String> = observeServerUrl()
+
+    override suspend fun setLocalServerUrl(serverUrl: String) {
+        preferences.setString(KEY_LOCAL, normalize(serverUrl))
+    }
+
+    override suspend fun setPublicServerUrl(serverUrl: String) {
+        preferences.setString(KEY_PUBLIC, normalize(serverUrl))
+    }
+
+    override suspend fun setActiveServerUrl(serverUrl: String?) {
+        val normalized = serverUrl?.trim()?.ifBlank { null }?.let(::normalize)
+        if (normalized == null) preferences.remove(KEY_ACTIVE) else preferences.setString(KEY_ACTIVE, normalized)
+    }
+
+    override suspend fun revertToPublicServerUrl() {
+        preferences.remove(KEY_ACTIVE)
+    }
+
+    private fun publicUrl(): String? =
+        trimmed(KEY_PUBLIC)?.let(::normalize)
+            ?: trimmed(KEY_LEGACY)?.let(::normalize)
+            ?: DEFAULT_PUBLIC_SERVER_URL
+
+    private fun trimmed(key: String): String? =
+        preferences.getNullableString(key, null)?.trim()?.ifBlank { null }
+
+    private fun normalize(url: String): String = url.prefixedWithHttpsIfNeeded.removeSuffix("/")
 }

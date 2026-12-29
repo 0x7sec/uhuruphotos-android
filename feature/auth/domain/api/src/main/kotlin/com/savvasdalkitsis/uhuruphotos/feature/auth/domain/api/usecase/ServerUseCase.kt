@@ -22,4 +22,15 @@ interface ServerUseCase {
     fun observeMaybeServerUrl(): Flow<String?>
     fun getServerUrl(): String?
     suspend fun setServerUrl(serverUrl: String)
+
+    fun observeLocalServerUrl(): Flow<String?>
+    fun observePublicServerUrl(): Flow<String?>
+    fun getLocalServerUrl(): String?
+    fun getPublicServerUrl(): String?
+    fun getActiveServerUrl(): String?
+    fun observeActiveServerUrl(): Flow<String>
+    suspend fun setLocalServerUrl(serverUrl: String)
+    suspend fun setPublicServerUrl(serverUrl: String)
+    suspend fun setActiveServerUrl(serverUrl: String?)
+    suspend fun revertToPublicServerUrl()
 }
