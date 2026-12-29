@@ -18,6 +18,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.avatar.domain.implementation.use
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.domain.api.usecase.AvatarUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.AvatarState
+import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.ServerKindState
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.SyncState.BAD
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.SyncState.GOOD
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.SyncState.IN_PROGRESS
@@ -54,7 +55,8 @@ class AvatarUseCase @Inject constructor(
             userUseCase.observeUser().filterIsInstance(User.RemoteUser::class),
             jobsUseCase.observeJobsStatusFilteredBySettings(),
             serverUseCase.observeServerUrl(),
-        ) { user, jobsStatus, serverUrl ->
+            serverUseCase.observeLocalServerUrl(),
+        ) { user, jobsStatus, serverUrl, localServerUrl ->
             val model = user.model
             AvatarState(
                 avatarUrl = model.avatar?.let { "$serverUrl$it" },
@@ -62,9 +64,16 @@ class AvatarUseCase @Inject constructor(
                 initials = model.firstName.initial() + model.lastName.initial(),
                 userFullName = "${model.firstName} ${model.lastName}",
                 serverUrl = serverUrl,
+                serverKind = serverKind(serverUrl, localServerUrl),
             )
         },
     )
+
+    private fun serverKind(serverUrl: String, localServerUrl: String?): ServerKindState =
+        when {
+            serverUrl.isNotBlank() && serverUrl == localServerUrl -> ServerKindState.LOCAL
+            else -> ServerKindState.PUBLIC
+        }
 
     private fun JobsStatusModel.syncState() = jobs.values.run {
         when {

@@ -27,4 +27,7 @@ dependencies {
             project(":foundation:ui:api"),
     )
     ksp libs.autodagger.ksp
+    testImplementation(
+            libs.bundles.test,
+    )
 }

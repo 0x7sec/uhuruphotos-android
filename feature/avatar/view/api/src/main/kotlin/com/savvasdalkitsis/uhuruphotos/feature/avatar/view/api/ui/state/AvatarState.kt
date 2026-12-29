@@ -26,6 +26,7 @@ data class AvatarState(
     val initials: String = "",
     val userFullName: String = "",
     val serverUrl: String = "",
+    val serverKind: ServerKindState = ServerKindState.PUBLIC,
     val syncState: SyncState = SyncState.IN_PROGRESS,
 ) : Parcelable
 

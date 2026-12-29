@@ -23,60 +23,40 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstrainedLayoutReference
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.ConstraintLayoutScope
 import com.savvasdalkitsis.uhuruphotos.feature.account.view.api.ui.state.AccountOverviewState
-import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.UhuruAvatar
-import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.AvatarState
-import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.SyncState
-import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.previewAvatarState
 import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobModel
 import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobModel.FEED_DETAILS_SYNC
 import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobModel.FULL_FEED_SYNC
-import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobStatusModel.BlockedModel
-import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobStatusModel.IdleModel
-import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobStatusModel.InProgressModel
-import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.model.JobStatusModel.QueuedModel
 import com.savvasdalkitsis.uhuruphotos.feature.jobs.view.ui.Jobs
-import com.savvasdalkitsis.uhuruphotos.feature.jobs.view.ui.state.JobState
 import com.savvasdalkitsis.uhuruphotos.feature.sync.domain.api.model.SyncStatus.Enabled
 import com.savvasdalkitsis.uhuruphotos.feature.sync.domain.api.model.SyncStatus.NotAvailable
 import com.savvasdalkitsis.uhuruphotos.feature.uploads.view.api.ui.UploadsRow
 import com.savvasdalkitsis.uhuruphotos.foundation.icons.api.animation.AnimationResource
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.recomposeHighlighter
-import com.savvasdalkitsis.uhuruphotos.foundation.theme.api.PreviewAppTheme
-import com.savvasdalkitsis.uhuruphotos.foundation.theme.api.themes.ThemeMode
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.button.ToggleableButtonWithIcon
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.button.UhuruIconOutlineButton
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.group.UhuruCollapsibleGroup
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.group.state.rememberCollapsibleGroupState
-import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruActionIcon
-import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.text.state.Title
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
-import uhuruphotos_android.foundation.icons.api.generated.resources.ic_close
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_folder
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_info
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_login
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_settings
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.about
-import uhuruphotos_android.foundation.strings.api.generated.resources.close
 import uhuruphotos_android.foundation.strings.api.generated.resources.cloud_sync
 import uhuruphotos_android.foundation.strings.api.generated.resources.feed_folders
 import uhuruphotos_android.foundation.strings.api.generated.resources.jobs
@@ -107,9 +87,10 @@ internal fun AccountOverview(
             .padding(vertical = 16.dp),
     ) {
         val (headerRef, contentRef, footerRef) = createRefs()
-        Header(headerRef, state, onClose)
+        AccountOverviewHeader(headerRef, state, onClose)
         Footer(contentRef, footerRef, state, onLoginClicked, onLogoutClicked, onSettingsClicked)
-        Content(headerRef,
+        Content(
+            headerRef,
             contentRef,
             footerRef,
             state,
@@ -119,62 +100,6 @@ internal fun AccountOverview(
             onCloudSyncChanged,
             onAboutClicked,
             onFoldersClicked,
-        )
-    }
-}
-
-@Composable
-private fun ConstraintLayoutScope.Header(
-    headerRef: ConstrainedLayoutReference,
-    state: AccountOverviewState,
-    onClose: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .constrainAs(headerRef) {
-                top.linkTo(parent.top)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-            },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        UhuruAvatar(
-            state = state.avatarState,
-            size = 48.dp
-        )
-        if (state.showUserAndServerDetails) {
-            Column(
-                modifier = Modifier
-                    .recomposeHighlighter()
-                    .weight(1f)
-            ) {
-                Text(
-                    text = state.avatarState.userFullName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = state.avatarState.serverUrl,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-        } else {
-            Text(
-                modifier = Modifier
-                    .recomposeHighlighter()
-                    .weight(1f),
-                text = "UhuruPhotos",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        UhuruActionIcon(
-            onClick = onClose,
-            icon = drawable.ic_close,
-            contentDescription = stringResource(string.close)
         )
     }
 }
@@ -313,96 +238,5 @@ private fun ConstraintLayoutScope.Footer(
             icon = drawable.ic_settings,
             text = stringResource(string.settings),
         )
-    }
-}
-
-@Preview
-@Composable
-private fun AccountOverviewPreview() {
-    PreviewAppTheme {
-        AccountOverview(
-            modifier = Modifier.fillMaxWidth(),
-            state = AccountOverviewState(
-                showLogIn = false,
-                showUserAndServerDetails = true,
-                showUploads = true,
-                showCloudSync = true,
-                cloudBackUpStatus = Enabled,
-                avatarState = previewAvatarState,
-                jobs = persistentListOf(
-                    JobState(Title.Text("Feed"), FULL_FEED_SYNC, IdleModel),
-                    JobState(Title.Text("Precache"), FULL_FEED_SYNC, BlockedModel),
-                    JobState(Title.Text("Local"), FULL_FEED_SYNC, InProgressModel(25)),
-                    JobState(Title.Text("Queued"), FULL_FEED_SYNC, QueuedModel),
-                )
-            ),
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun AccountOverviewDarkPreview() {
-    PreviewAppTheme(themeMode = ThemeMode.DARK_MODE) {
-        AccountOverview(
-            modifier = Modifier.fillMaxWidth(),
-            state = AccountOverviewState(
-                showLogIn = false,
-                showUserAndServerDetails = true,
-                showUploads = true,
-                showCloudSync = true,
-                cloudBackUpStatus = Enabled,
-                avatarState = previewAvatarState,
-                jobs = persistentListOf(
-                    JobState(Title.Text("Feed"), FULL_FEED_SYNC, IdleModel),
-                    JobState(Title.Text("Precache"), FULL_FEED_SYNC, BlockedModel),
-                    JobState(Title.Text("Local"), FULL_FEED_SYNC, InProgressModel(25)),
-                    JobState(Title.Text("Queued"), FULL_FEED_SYNC, QueuedModel),
-                )
-            ),
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun AccountOverviewPreviewLoggedOut() {
-    PreviewAppTheme {
-        AccountOverview(
-            modifier = Modifier.fillMaxWidth(),
-            state = AccountOverviewState(
-                showLogIn = true,
-                showUserAndServerDetails = false,
-                avatarState = AvatarState(syncState = SyncState.GOOD),
-                jobs = persistentListOf(
-                    JobState(Title.Text("Local"), FULL_FEED_SYNC, InProgressModel(25)),
-                )
-            ),
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun AccountOverviewPreviewSmall() {
-    PreviewAppTheme {
-        Box(modifier = Modifier.height(320.dp)) {
-            AccountOverview(
-                modifier = Modifier.fillMaxWidth(),
-                state = AccountOverviewState(
-                    showLogIn = false,
-                    showUserAndServerDetails = true,
-                    showUploads = true,
-                    showCloudSync = true,
-                    avatarState = previewAvatarState,
-                    jobs = persistentListOf(
-                        JobState(Title.Text("Feed"), FULL_FEED_SYNC, IdleModel),
-                        JobState(Title.Text("Precache"), FULL_FEED_SYNC, BlockedModel),
-                        JobState(Title.Text("Local"), FULL_FEED_SYNC, InProgressModel(25)),
-                        JobState(Title.Text("Queued"), FULL_FEED_SYNC, QueuedModel),
-                    )
-                ),
-            )
-        }
     }
 }
