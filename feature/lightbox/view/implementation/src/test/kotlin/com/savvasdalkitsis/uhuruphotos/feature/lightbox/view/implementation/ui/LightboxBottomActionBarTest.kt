@@ -121,4 +121,53 @@ class LightboxBottomActionBarTest {
 
         composeRule.onAllNodesWithText("com.editor/EditActivity").assertCountEquals(1)
     }
+
+    @Test
+    fun `shows the restore and delete permanently actions for trashed media`() {
+        showOptions(
+            SingleMediaItemState(
+                id = RemoteIdModel("photo", false, MediaItemHashModel(Md5Hash("photo"), 1)),
+                showDeleteButton = false,
+                showDeletePermanentlyButton = true,
+                showShareIcon = true,
+            ),
+            showRestoreButton = true,
+        )
+
+        scrollTo("Restore")
+        composeRule.onNodeWithText("Restore").assertIsDisplayed()
+        scrollTo("Delete permanently")
+        composeRule.onNodeWithText("Delete permanently").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Delete").assertCountEquals(0)
+    }
+
+    @Test
+    fun `hides delete permanently outside the trash`() {
+        showOptions(
+            SingleMediaItemState(
+                id = RemoteIdModel("photo", false, MediaItemHashModel(Md5Hash("photo"), 1)),
+                showDeleteButton = true,
+                showDeletePermanentlyButton = false,
+                showShareIcon = true,
+            ),
+            showRestoreButton = false,
+        )
+
+        scrollTo("Delete")
+        composeRule.onNodeWithText("Delete").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Delete permanently").assertCountEquals(0)
+    }
+
+    private fun showOptions(mediaItem: SingleMediaItemState, showRestoreButton: Boolean) {
+        composeRule.setContent {
+            ComposeResourcesContext()
+            Box(Modifier.width(600.dp)) {
+                LightboxBottomActionBar(
+                    mediaItem = mediaItem,
+                    showRestoreButton = showRestoreButton,
+                    action = {},
+                )
+            }
+        }
+    }
 }

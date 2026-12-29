@@ -199,6 +199,7 @@ data class LoadMediaItem(
         id = this,
         showFavouriteIcon = preferRemote is MediaIdModel.RemoteIdModel,
         showDeleteButton = sequenceDataSource.shouldShowDeleteButton,
+        showDeletePermanentlyButton = isTrash,
         showEditIcon = shouldShowEditButton,
         showShareIcon = shouldShowShareButton,
         showUseAsIcon = !isVideo,
@@ -213,4 +214,6 @@ data class LoadMediaItem(
     private val MediaIdModel<*>.shouldShowEditButton get() = !isVideo && findLocals.isNotEmpty()
 
     private val MediaIdModel<*>.shouldShowShareButton get() = !isVideo || findLocals.isNotEmpty()
+
+    private val isTrash get() = sequenceDataSource == TrashModel
 }

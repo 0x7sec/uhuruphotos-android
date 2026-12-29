@@ -15,9 +15,13 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions
 
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel.FeedModel
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel.SingleItemModel
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel.TrashModel
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxActionsContext
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.ShowMedia
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.MediaItemTypeState
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.LocalIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.RemoteIdModel
@@ -25,6 +29,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -45,6 +50,11 @@ class LoadMediaItemTest {
         return media.mediaItemStates.single().showShareIcon
     }
 
+    private suspend fun showMedia(
+        id: MediaIdModel<*>,
+        dataSource: LightboxSequenceDataSourceModel,
+    ) = with(LoadMediaItem(id, hash, dataSource)) { context.handle(mockk()) }.first() as ShowMedia
+
     private fun local(isVideo: Boolean) = LocalIdModel(1, 1, isVideo, "content://media/1", "", hash)
 
     private fun remote(isVideo: Boolean) = RemoteIdModel("remote", isVideo, hash)
@@ -63,5 +73,19 @@ class LoadMediaItemTest {
     @Test
     fun `hides the share icon for videos only on the server`() = runTest {
         assertFalse(showsShareIcon(remote(isVideo = true)))
+    }
+
+    @Test
+    fun `shows the delete permanently button in the trash lightbox`() = runTest {
+        val item = showMedia(remote(isVideo = false), TrashModel).mediaItemStates.single()
+        assertTrue(item.showDeletePermanentlyButton)
+        assertFalse(item.showDeleteButton)
+        verify { context.mediaItemTypeState = MediaItemTypeState.TRASHED }
+    }
+
+    @Test
+    fun `hides the delete permanently button outside the trash`() = runTest {
+        assertFalse(showMedia(remote(isVideo = false), FeedModel).mediaItemStates.single().showDeletePermanentlyButton)
+        assertFalse(showMedia(remote(isVideo = false), SingleItemModel).mediaItemStates.single().showDeletePermanentlyButton)
     }
 }

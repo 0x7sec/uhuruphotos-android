@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.AskForMediaItemPermanentDeletion
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.AskForMediaItemRestoration
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.AskForMediaItemTrashing
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.CropMediaItem
@@ -55,6 +56,7 @@ import uhuruphotos_android.foundation.icons.api.generated.resources.ic_share
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.crop
 import uhuruphotos_android.foundation.strings.api.generated.resources.delete
+import uhuruphotos_android.foundation.strings.api.generated.resources.delete_permanently
 import uhuruphotos_android.foundation.strings.api.generated.resources.dismiss
 import uhuruphotos_android.foundation.strings.api.generated.resources.edit
 import uhuruphotos_android.foundation.strings.api.generated.resources.restore
@@ -185,6 +187,16 @@ fun LightboxBottomActionBarOptions(
                     onClick = { action(AskForMediaItemTrashing) },
                     icon = drawable.ic_delete,
                     text = stringResource(string.delete),
+                )
+            }
+        }
+        if (mediaItem.showDeletePermanentlyButton) {
+            item("deletePermanently") {
+                UhuruActionIconWithText(
+                    modifier = Modifier.animateItem(),
+                    onClick = { action(AskForMediaItemPermanentDeletion) },
+                    icon = drawable.ic_delete,
+                    text = stringResource(string.delete_permanently),
                 )
             }
         }

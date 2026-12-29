@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import com.radusalagean.infobarcompose.InfoBar
 import com.radusalagean.infobarcompose.InfoBarMessage
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.DeleteLocalKeepRemoteMediaItem
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.DeleteMediaItemPermanently
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.DismissConfirmationDialogs
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.DismissErrorMessage
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.DismissUpsellDialog
@@ -105,6 +106,12 @@ fun SharedTransitionScope.LightboxCanvas(
                 mediaItemCount = 1,
                 onDismiss = { action(DismissConfirmationDialogs) }
             ) { action(TrashMediaItem) }
+        }
+        if (state.showDeletePermanentlyConfirmationDialog) {
+            DeletePermanentlyPermissionDialog(
+                onDismiss = { action(DismissConfirmationDialogs) },
+                onDelete = { action(DeleteMediaItemPermanently) },
+            )
         }
         if (state.showFullySyncedDeleteConfirmationDialog) {
             DeleteFullySyncedPermissionDialog(

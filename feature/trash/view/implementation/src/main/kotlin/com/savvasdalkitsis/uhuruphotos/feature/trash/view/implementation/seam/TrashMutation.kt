@@ -26,4 +26,22 @@ sealed class TrashMutation(
         it.copy(displayFingerPrintAction = display)
     })
 
+    data object ShowEmptyTrashConfirmationDialog : TrashMutation({
+        it.copy(showEmptyTrashConfirmationDialog = true)
+    })
+
+    data object ShowDeleteSelectionConfirmationDialog : TrashMutation({
+        it.copy(showDeleteSelectionConfirmationDialog = true)
+    })
+
+    data object HideConfirmationDialogs : TrashMutation({
+        it.copy(
+            showEmptyTrashConfirmationDialog = false,
+            showDeleteSelectionConfirmationDialog = false,
+        )
+    })
+
+    data class SetDeleting(val deleting: Boolean) : TrashMutation({
+        it.copy(isDeleting = deleting)
+    })
 }

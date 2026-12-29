@@ -15,13 +15,21 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.trash.view.implementation.seam
 
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.usecase.MediaUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.usecase.RemoteMediaUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.settings.domain.api.usecase.SettingsUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.biometrics.api.usecase.BiometricsUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.navigation.api.Navigator
+import usecase.ToasterUseCase
 import javax.inject.Inject
 
 class TrashActionsContext @Inject constructor(
     val settingsUseCase: SettingsUseCase,
     val biometricsUseCase: BiometricsUseCase,
+    val mediaUseCase: MediaUseCase,
+    val remoteMediaUseCase: RemoteMediaUseCase,
+    val toaster: ToasterUseCase,
     val navigator: Navigator,
-)
+) {
+    var clearSelection: suspend () -> Unit = {}
+}

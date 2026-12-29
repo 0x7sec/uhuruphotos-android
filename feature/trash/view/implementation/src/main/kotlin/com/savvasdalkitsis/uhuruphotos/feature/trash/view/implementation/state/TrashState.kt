@@ -20,5 +20,8 @@ import kotlinx.parcelize.Parcelize
 
 @Parcelize
 data class TrashState(
-    val displayFingerPrintAction: Boolean = false
+    val displayFingerPrintAction: Boolean = false,
+    val showEmptyTrashConfirmationDialog: Boolean = false,
+    val showDeleteSelectionConfirmationDialog: Boolean = false,
+    val isDeleting: Boolean = false,
 ) : Parcelable

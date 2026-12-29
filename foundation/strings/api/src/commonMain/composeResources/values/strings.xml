@@ -433,4 +433,8 @@
     <string name="server_using_local">Using local server</string>
     <string name="server_using_public">Using public server</string>
     <string name="server_rescan">Re-scan local network</string>
+    <string name="empty_trash">Empty trash</string>
+    <string name="empty_trash_confirmation">Permanently delete all items in the trash?</string>
+    <string name="delete_permanently">Delete permanently</string>
+    <string name="delete_permanently_confirmation">Permanently delete the selected items?</string>
 </resources>

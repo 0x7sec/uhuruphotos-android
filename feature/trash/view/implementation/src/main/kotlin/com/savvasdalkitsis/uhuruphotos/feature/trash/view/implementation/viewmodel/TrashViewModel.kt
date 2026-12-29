@@ -47,6 +47,12 @@ internal class TrashViewModel @Inject constructor(
     GalleryState() to TrashState(),
 ) {
 
+    init {
+        trashActionsContext.clearSelection = {
+            trashAlbumPageActionsContext.galleryActionsContext.clearSelection()
+        }
+    }
+
     override fun onRouteSet(route: TrashNavigationRoute) {
         action(Either.Left(LoadCollage(GalleryId(0, "trash"))))
         action(Either.Right(Load))

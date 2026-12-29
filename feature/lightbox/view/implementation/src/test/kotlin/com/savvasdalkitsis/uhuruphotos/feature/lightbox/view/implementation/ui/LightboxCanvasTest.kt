@@ -174,6 +174,7 @@ class LightboxCanvasTest {
             state = LightboxState(
                 media = media,
                 showDeleteConfirmationDialog = true,
+                showDeletePermanentlyConfirmationDialog = true,
                 showTrashingConfirmationDialog = true,
                 showFullySyncedDeleteConfirmationDialog = true,
                 showRestorationConfirmationDialog = true,
@@ -183,6 +184,6 @@ class LightboxCanvasTest {
             ),
         )
 
-        composeRule.onAllNodes(isDialog()).assertCountEquals(7)
+        composeRule.onAllNodes(isDialog()).assertCountEquals(8)
     }
 }

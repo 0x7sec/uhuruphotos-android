@@ -89,6 +89,10 @@ sealed class LightboxMutation(
         it.copy(showFullySyncedDeleteConfirmationDialog = true)
     })
 
+    data object ShowDeletePermanentlyConfirmationDialog : LightboxMutation({
+        it.copy(showDeletePermanentlyConfirmationDialog = true)
+    })
+
     data object ShowRemoteTrashingConfirmationDialog : LightboxMutation({
         it.copy(showTrashingConfirmationDialog = true)
     })
@@ -100,6 +104,7 @@ sealed class LightboxMutation(
     data object HideAllConfirmationDialogs : LightboxMutation({
         it.copy(
             showDeleteConfirmationDialog = false,
+            showDeletePermanentlyConfirmationDialog = false,
             showTrashingConfirmationDialog = false,
             showRestorationConfirmationDialog = false,
             showFullySyncedDeleteConfirmationDialog = false,
