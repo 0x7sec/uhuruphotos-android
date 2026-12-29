@@ -61,4 +61,9 @@ data class SettingsState(
     val shouldShowLocalSyncProgress: Boolean = false,
     val hasRemoteAccess: Boolean = false,
     val uploadCapability: UploadCapability = UploadCapability.NotSetUpWithAServer,
+    val localServerUrl: String = "",
+    val publicServerUrl: String = "",
+    val activeServerUrl: String = "",
+    val isUsingLocalServer: Boolean = false,
+    val isServerScanning: Boolean = false,
 )

@@ -273,4 +273,20 @@ sealed class SettingsMutation(
     data class SetAutoHideFeedNavOnScroll(val autoHide: Boolean) : SettingsMutation({
         it.copy(autoHideFeedNavOnScroll = autoHide)
     })
+
+    data class SetLocalServerUrl(val url: String) : SettingsMutation({
+        it.copy(localServerUrl = url)
+    })
+
+    data class SetPublicServerUrl(val url: String) : SettingsMutation({
+        it.copy(publicServerUrl = url)
+    })
+
+    data class SetActiveServerUrl(val url: String) : SettingsMutation({
+        it.copy(activeServerUrl = url, isUsingLocalServer = url == it.localServerUrl && url.isNotBlank())
+    })
+
+    data class SetServerScanning(val scanning: Boolean) : SettingsMutation({
+        it.copy(isServerScanning = scanning)
+    })
 }

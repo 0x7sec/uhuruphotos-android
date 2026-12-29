@@ -150,6 +150,7 @@ data object LoadSettings : SettingsAction() {
             },
             uploadUseCase.observeSingleCanUpload()
                 .map(::SetUploadCapability),
+            with(LoadServerSettings) { handle(state) },
         )
     }}
 

@@ -426,4 +426,11 @@
     <string name="upload_capability">Upload capability</string>
     <string name="incomplete_install_title">Incomplete installation</string>
     <string name="incomplete_install_message">Parts of UhuruPhotos are missing from this installation, so maps and some crash reporting will not work. Please reinstall the app from Google Play, or install the APK from the GitHub releases page.</string>
+    <string name="local_server_url">Local server URL</string>
+    <string name="public_server_url">Public server URL</string>
+    <string name="active_server">Active server</string>
+    <string name="server_scanning">Scanning local network…</string>
+    <string name="server_using_local">Using local server</string>
+    <string name="server_using_public">Using public server</string>
+    <string name="server_rescan">Re-scan local network</string>
 </resources>

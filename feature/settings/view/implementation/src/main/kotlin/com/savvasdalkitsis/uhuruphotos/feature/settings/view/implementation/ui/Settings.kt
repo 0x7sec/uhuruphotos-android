@@ -147,6 +147,9 @@ internal fun Settings(
                         SettingsShare(state, action)
                     }
                 }
+                UhuruCollapsibleGroup(groupState = controller.server) {
+                    SettingsServer(state, action)
+                }
                 UhuruSuperGroup(controller.jobs) {
                     UhuruCollapsibleGroup(groupState = controller.jobsStatus) {
                         SettingsJobsStatus(state, action)

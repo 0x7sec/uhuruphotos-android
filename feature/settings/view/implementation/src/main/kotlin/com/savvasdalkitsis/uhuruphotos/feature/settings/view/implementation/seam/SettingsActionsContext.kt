@@ -16,6 +16,9 @@ limitations under the License.
 package com.savvasdalkitsis.uhuruphotos.feature.settings.view.implementation.seam
 
 import com.github.michaelbull.result.Ok
+import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.AuthenticationLoginUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerAutoSelectorUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.domain.api.usecase.AvatarUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.jobs.domain.api.usecase.JobsUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.usecase.LocalMediaUseCase
@@ -56,6 +59,9 @@ class SettingsActionsContext @Inject constructor(
     val uploadsUseCase: UploadsUseCase,
     val localMediaUseCase: LocalMediaUseCase,
     val localMediaWorkScheduler: LocalMediaWorkScheduler,
+    val serverUseCase: ServerUseCase,
+    val serverAutoSelector: ServerAutoSelectorUseCase,
+    val authenticationLoginUseCase: AuthenticationLoginUseCase,
 ) {
 
     fun authenticateIfNeeded(

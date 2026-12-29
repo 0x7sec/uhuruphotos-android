@@ -40,6 +40,7 @@ import uhuruphotos_android.foundation.strings.api.generated.resources.maps
 import uhuruphotos_android.foundation.strings.api.generated.resources.privacy_security
 import uhuruphotos_android.foundation.strings.api.generated.resources.progress
 import uhuruphotos_android.foundation.strings.api.generated.resources.search
+import uhuruphotos_android.foundation.strings.api.generated.resources.server
 import uhuruphotos_android.foundation.strings.api.generated.resources.share
 import uhuruphotos_android.foundation.strings.api.generated.resources.status
 import uhuruphotos_android.foundation.strings.api.generated.resources.theme
@@ -80,6 +81,7 @@ class SettingsViewStateController @Inject constructor(
     val advancedLocalMedia = group(string.local_media, "settings:group:advanced:localMedia")
     val help = group(string.help, "settings:group:help")
     val helpFeedback = group(string.feedback, "settings:group:help:feedback")
+    val server = group(string.server, "settings:group:server")
 
 
     fun collapseAll() {
