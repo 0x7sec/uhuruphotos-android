@@ -35,7 +35,6 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementatio
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.RemoteMediaService
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemDeleteRequestData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemDeletedRequestData
-import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaHashOperationResponseData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteStatusResponse
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaOperationResponseData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.worker.RemoteMediaItemWorkScheduler
@@ -65,8 +64,9 @@ class RemoteMediaUseCase @Inject constructor(
     private val db: Database,
 ) : RemoteMediaUseCase {
 
-    override fun observeAllRemoteMediaDetails(): Flow<List<DbRemoteMediaItemDetails>> =
-        remoteMediaRepository.observeAllMediaItemDetails()
+    override fun observeAllRemoteMediaDetails() = remoteMediaRepository.observeAllMediaItemDetails()
+
+    override fun observeAllRemoteMediaSummaries() = remoteMediaRepository.observeAllRemoteMediaSummaries()
 
     override fun observeFavouriteRemoteMedia(): Flow<Result<List<DbRemoteMediaItemSummary>, Throwable>> =
         flow {

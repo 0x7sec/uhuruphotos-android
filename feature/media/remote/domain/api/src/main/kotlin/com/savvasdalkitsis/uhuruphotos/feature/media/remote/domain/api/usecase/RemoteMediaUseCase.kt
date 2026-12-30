@@ -32,6 +32,8 @@ interface RemoteMediaUseCase {
 
     fun observeAllRemoteMediaDetails(): Flow<List<DbRemoteMediaItemDetails>>
 
+    fun observeAllRemoteMediaSummaries(): Flow<List<DbRemoteMediaItemSummary>>
+
     fun observeFavouriteRemoteMedia(): Flow<Result<List<DbRemoteMediaItemSummary>, Throwable>>
 
     fun observeRemoteMediaItemDetails(id: String): Flow<DbRemoteMediaItemDetails>

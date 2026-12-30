@@ -19,11 +19,18 @@ dependencies {
             project(":feature:local:view:api"),
             project(":feature:media:common:domain:api"),
             project(":feature:media:local:domain:api"),
+            project(":feature:media:remote:domain:api"),
             project(":feature:people:view:api"),
             project(":feature:settings:domain:api"),
+            project(":feature:upload:domain:api"),
+            project(":feature:uploads:domain:api"),
+            project(":feature:welcome:domain:api"),
             project(":foundation:date:api"),
             project(":foundation:navigation:api"),
             project(":foundation:preferences:api"),
     )
     ksp libs.autodagger.ksp
+    testImplementation(
+            libs.bundles.test,
+    )
 }

@@ -97,17 +97,18 @@ data class LoadMediaItem(
         }.flatMapLatest { (media, serverUrl, id) ->
             channelFlow {
                 media.find(id)?.let { (index, item) ->
+                    val resolvedId = item.id
                     send(ShowMedia(media, index))
                     send(Loading)
-                    send(LoadingDetails(id))
+                    send(LoadingDetails(resolvedId))
                     lightboxUseCase.observeLightboxItemDetails(item.mediaHash).map { details ->
-                        ReceivedDetails(id, details, serverUrl)
+                        ReceivedDetails(resolvedId, details, serverUrl)
                     }.onEach {
                         send(FinishedLoading)
-                        send(FinishedLoadingDetails(id))
+                        send(FinishedLoadingDetails(resolvedId))
                     }.onStart {
                         onIO {
-                            lightboxUseCase.refreshMediaDetails(id, item.mediaHash).onFailure {
+                            lightboxUseCase.refreshMediaDetails(resolvedId, item.mediaHash).onFailure {
                                 send(ShowErrorMessage(string.error_loading_photo_details))
                             }
                         }

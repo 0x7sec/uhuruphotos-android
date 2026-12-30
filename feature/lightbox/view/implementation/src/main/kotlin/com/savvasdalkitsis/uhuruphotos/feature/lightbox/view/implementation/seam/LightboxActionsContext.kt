@@ -173,9 +173,10 @@ class LightboxActionsContext @Inject constructor(
         media: List<SingleMediaItemState>,
     ) {
         media.find(mediaId)?.let { (_, item) ->
+            val resolvedId = item.id
             emit(Loading)
-            emit(LoadingDetails(mediaId))
-            lightboxUseCase.refreshMediaDetails(mediaId, item.mediaHash).onFailure {
+            emit(LoadingDetails(resolvedId))
+            lightboxUseCase.refreshMediaDetails(resolvedId, item.mediaHash).onFailure {
                 emit(ShowErrorMessage(string.error_loading_photo_details))
             }
         }

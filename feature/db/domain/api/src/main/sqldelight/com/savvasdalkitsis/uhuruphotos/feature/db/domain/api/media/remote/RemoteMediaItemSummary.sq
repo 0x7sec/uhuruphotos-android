@@ -19,6 +19,9 @@ CREATE TABLE remoteMediaItemSummary (
 get:
 SELECT * FROM remoteMediaItemSummary WHERE id == :id;
 
+getAll:
+SELECT * FROM remoteMediaItemSummary;
+
 getFavourites:
 SELECT * FROM remoteMediaItemSummary WHERE rating >= :favouriteThreshold
 ORDER BY date DESC;

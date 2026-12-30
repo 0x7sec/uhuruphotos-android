@@ -28,6 +28,8 @@ import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.Remote
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummaryQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaTrashQueries
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -110,5 +112,13 @@ class RemoteMediaRepositoryTest {
         underTest.deleteMediaItem("deleted")
 
         assertEquals(listOf("kept"), hashesIn("userAlbumPhotos"))
+    }
+
+    @Test
+    fun `observes all remote media summaries`() = runTest {
+        val item = summary(rating = 4)
+        summaries.insert(item)
+
+        assertEquals(listOf(item), underTest.observeAllRemoteMediaSummaries().first())
     }
 }

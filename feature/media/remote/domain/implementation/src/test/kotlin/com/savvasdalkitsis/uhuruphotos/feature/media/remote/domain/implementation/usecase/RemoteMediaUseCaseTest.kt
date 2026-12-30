@@ -31,6 +31,8 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementatio
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -75,6 +77,16 @@ class RemoteMediaUseCaseTest {
 
         assertEquals(listOf("BEGIN", "COMMIT"), statements)
         verify { remoteMediaRepository.saveRemoteMediaSummary("1", summary) }
+    }
+
+    @Test
+    fun `observes all remote media summaries from repository`() = runTest {
+        val dbSummary = com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.entities.media.DbRemoteMediaItemSummary(
+            "a", null, "hash", null, null, null, null, null, null, 0, null, null, "1"
+        )
+        every { remoteMediaRepository.observeAllRemoteMediaSummaries() } returns flowOf(listOf(dbSummary))
+
+        assertEquals(listOf(dbSummary), underTest.observeAllRemoteMediaSummaries().first())
     }
 
     private class RecordingDriver(private val statements: MutableList<String>) : SqlDriver {

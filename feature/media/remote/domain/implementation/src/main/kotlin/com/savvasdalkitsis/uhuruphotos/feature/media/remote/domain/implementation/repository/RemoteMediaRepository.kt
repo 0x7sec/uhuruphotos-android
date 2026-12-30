@@ -72,6 +72,11 @@ class RemoteMediaRepository @Inject constructor(
             }
             .mapToList(Dispatchers.IO)
 
+    fun observeAllRemoteMediaSummaries(): Flow<List<DbRemoteMediaItemSummary>> =
+        remoteMediaItemSummaryQueries.getAll().asFlow()
+            .mapToList(Dispatchers.IO)
+            .distinctUntilChanged()
+
     fun observeFavouriteMedia(favouriteThreshold: Int): Flow<List<DbRemoteMediaItemSummary>> =
         remoteMediaItemSummaryQueries.getFavourites(favouriteThreshold).asFlow()
             .mapToList(Dispatchers.IO)

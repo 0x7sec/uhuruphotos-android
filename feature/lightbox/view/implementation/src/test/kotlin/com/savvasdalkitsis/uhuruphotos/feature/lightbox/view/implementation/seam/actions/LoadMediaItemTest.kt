@@ -15,24 +15,43 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions
 
+import com.github.michaelbull.result.Ok
+import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.domain.api.model.LightboxDetailsModel
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.domain.api.usecase.LightboxUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel.FeedModel
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel.LocalAlbumModel
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel.SingleItemModel
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel.TrashModel
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxActionsContext
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.ReceivedDetails
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.ShowMedia
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.MediaItemTypeState
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.SingleMediaItemState
+import com.savvasdalkitsis.uhuruphotos.feature.local.domain.api.usecase.LocalAlbumUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaCollectionModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.GroupIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.LocalIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.RemoteIdModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemGroupModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemHashModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemInstanceModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.LocalMediaFolder
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
+import com.savvasdalkitsis.uhuruphotos.feature.portfolio.domain.api.usecase.PortfolioUseCase
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,5 +106,59 @@ class LoadMediaItemTest {
     fun `hides the delete permanently button outside the trash`() = runTest {
         assertFalse(showMedia(remote(isVideo = false), FeedModel).mediaItemStates.single().showDeletePermanentlyButton)
         assertFalse(showMedia(remote(isVideo = false), SingleItemModel).mediaItemStates.single().showDeletePermanentlyButton)
+    }
+
+    @Test
+    fun `refreshes and delivers remote details using the resolved synced group id in local album`() = runTest {
+        val localId = local(isVideo = false)
+        val remoteId = remote(isVideo = false)
+        val groupItem = MediaItemGroupModel(
+            remoteInstance = MediaItemInstanceModel(remoteId, hash),
+            localInstances = setOf(MediaItemInstanceModel(localId, hash)),
+        )
+        val details = LightboxDetailsModel(
+            remotePaths = setOf("/photos/remote.jpg"),
+            localPaths = setOf("/storage/emulated/0/DCIM/local.jpg"),
+        )
+        val localAlbumUseCase: LocalAlbumUseCase = mockk {
+            every { observeLocalAlbum(7) } returns flowOf(
+                LocalMediaFolder(7, "Camera") to listOf(
+                    MediaCollectionModel("day", listOf(groupItem), "Today")
+                )
+            )
+        }
+        val serverUseCase: ServerUseCase = mockk {
+            every { observeMaybeServerUrl() } returns flowOf("https://photos.example.com")
+        }
+        val portfolioUseCase: PortfolioUseCase = mockk(relaxed = true) {
+            every { observeIndividualPortfolioItems() } returns flowOf(emptyList())
+        }
+        val lightboxUseCase: LightboxUseCase = mockk {
+            every { observeLightboxItemDetails(hash) } returns flowOf(details)
+            coEvery { refreshMediaDetails(any(), hash) } returns Ok(Unit)
+        }
+        val resolvedContext: LightboxActionsContext = mockk(relaxed = true) {
+            every { currentMediaId } returns MutableSharedFlow(1)
+            every { this@mockk.localAlbumUseCase } returns localAlbumUseCase
+            every { this@mockk.serverUseCase } returns serverUseCase
+            every { this@mockk.portfolioUseCase } returns portfolioUseCase
+            every { this@mockk.lightboxUseCase } returns lightboxUseCase
+            every { any<List<SingleMediaItemState>>().find(any()) } answers {
+                val list = firstArg<List<SingleMediaItemState>>()
+                val target = secondArg<MediaIdModel<*>>()
+                val idx = list.indexOfFirst { it.id.matches(target) }
+                if (idx >= 0) idx to list[idx] else null
+            }
+        }
+
+        val received = with(LoadMediaItem(localId, hash, LocalAlbumModel(7))) {
+            resolvedContext.handle(mockk())
+        }.filterIsInstance<ReceivedDetails>().first()
+
+        assertEquals(GroupIdModel(listOf(remoteId, localId), false, hash), received.id)
+        assertEquals(setOf("/photos/remote.jpg"), received.details.remotePaths)
+        coVerify(timeout = 2000) {
+            lightboxUseCase.refreshMediaDetails(GroupIdModel(listOf(remoteId, localId), false, hash), hash)
+        }
     }
 }
