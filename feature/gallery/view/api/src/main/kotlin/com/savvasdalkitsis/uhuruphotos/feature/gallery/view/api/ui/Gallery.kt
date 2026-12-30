@@ -41,6 +41,8 @@ import com.savvasdalkitsis.uhuruphotos.feature.people.view.api.ui.PeopleBanner
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.SharedElementId
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.sharedElement
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.NoContent
+import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.grid.smart.SmartGridState
+import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.grid.smart.rememberSmartGridState
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruActionIcon
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.refresh.SwipeRefresh
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.scaffold.UhuruScaffold
@@ -57,6 +59,8 @@ fun SharedTransitionScope.Gallery(
     modifier: Modifier = Modifier,
     titleSharedElementId: SharedElementId? = null,
     state: GalleryState,
+    showSyncState: Boolean = false,
+    gridState: SmartGridState = rememberSmartGridState(state.collageState.collageDisplayState.usingStaggeredGrid),
     additionalActionBarContent: @Composable RowScope.() -> Unit = {},
     emptyContent: @Composable () -> Unit = { NoContent(string.no_media) },
     action: (GalleryAction) -> Unit
@@ -93,7 +97,9 @@ fun SharedTransitionScope.Gallery(
                 contentPadding = contentPadding,
                 state = state.collageState,
                 showSelectionHeader = state.hasSelection,
+                showSyncState = showSyncState,
                 celsSelectionMode = CelSelectionModeState.CHECKABLE,
+                gridState = gridState,
                 collageHeader = state.people.takeIf { it.isNotEmpty() }?.let {
                     {
                         PeopleBanner(

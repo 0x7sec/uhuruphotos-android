@@ -15,6 +15,7 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.seam
 
+import com.savvasdalkitsis.uhuruphotos.feature.feed.view.api.ui.state.FeedMediaItemSyncDisplayState
 import com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.ui.state.LocalAlbumState
 import com.savvasdalkitsis.uhuruphotos.foundation.seam.api.Mutation
 import kotlinx.collections.immutable.persistentListOf
@@ -61,5 +62,9 @@ sealed class LocalAlbumMutation(
             showCannotUploadDialog = false,
             showCannotCheckUploadStatusDialog = false,
         )
+    })
+
+    data class ChangeItemSyncDisplay(val display: FeedMediaItemSyncDisplayState) : LocalAlbumMutation({
+        it.copy(syncItemDisplay = display)
     })
 }

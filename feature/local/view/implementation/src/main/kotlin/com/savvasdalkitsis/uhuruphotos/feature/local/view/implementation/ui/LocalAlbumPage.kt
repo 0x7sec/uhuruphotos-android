@@ -29,9 +29,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.savvasdalkitsis.uhuruphotos.feature.feed.view.api.ui.state.FeedMediaItemSyncDisplayState
+import com.savvasdalkitsis.uhuruphotos.feature.feed.view.api.ui.state.FeedMediaItemSyncDisplayState.ALWAYS_OFF
+import com.savvasdalkitsis.uhuruphotos.feature.feed.view.api.ui.state.FeedMediaItemSyncDisplayState.ALWAYS_ON
+import com.savvasdalkitsis.uhuruphotos.feature.feed.view.api.ui.state.FeedMediaItemSyncDisplayState.SHOW_ON_SCROLL
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.GalleryAction
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.Gallery
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryState
@@ -48,6 +55,7 @@ import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.SharedElemen
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.sharedElement
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.NoContent
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.dialogs.UpsellDialog
+import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.grid.smart.rememberSmartGridState
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruActionIcon
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruToggleableActionIcon
 import dev.shreyaspatil.permissionflow.compose.rememberPermissionFlowRequestLauncher
@@ -86,6 +94,12 @@ private fun SharedTransitionScope.LocalAlbumGallery(
     action: (Either<GalleryAction, LocalAlbumAction>) -> Unit,
 ) {
     val albumId = albumState.albumId
+    val gridState = rememberSmartGridState(galleryState.collageState.collageDisplayState.usingStaggeredGrid)
+    val showSyncState by remember(albumState.syncItemDisplay, gridState) {
+        derivedStateOf {
+            shouldShowSyncState(albumState.syncItemDisplay, gridState.isScrollInProgress)
+        }
+    }
     Gallery(
         modifier = Modifier.then(
             if (albumId != null) {
@@ -96,6 +110,8 @@ private fun SharedTransitionScope.LocalAlbumGallery(
         ),
         titleSharedElementId = albumId?.let { SharedElementId.localAlbumTitle(it) },
         state = galleryState,
+        showSyncState = showSyncState,
+        gridState = gridState,
         action = { action(Either.Left(it)) },
         additionalActionBarContent = {
             AlbumActionBarContent(galleryState, albumState) { action(Either.Right(it)) }
@@ -104,6 +120,15 @@ private fun SharedTransitionScope.LocalAlbumGallery(
             EmptyAlbumContent(albumState)
         },
     )
+}
+
+internal fun shouldShowSyncState(
+    display: FeedMediaItemSyncDisplayState,
+    isScrolling: Boolean,
+): Boolean = when (display) {
+    SHOW_ON_SCROLL -> isScrolling
+    ALWAYS_ON -> true
+    ALWAYS_OFF -> false
 }
 
 @Composable

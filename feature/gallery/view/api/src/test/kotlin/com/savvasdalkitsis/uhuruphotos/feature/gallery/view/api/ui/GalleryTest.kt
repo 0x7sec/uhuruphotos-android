@@ -15,10 +15,14 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui
 
+import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,14 +38,31 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import androidx.test.core.app.ApplicationProvider
+import coil.ImageLoader
+import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.ClusterState
+import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.CollageState
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.ChangeGallerySorting
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.seam.action.GalleryAction
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GallerySortingState
 import com.savvasdalkitsis.uhuruphotos.feature.gallery.view.api.ui.state.GalleryState
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.GroupIdModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.LocalIdModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.RemoteIdModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemHashModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemInstanceModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.state.CelState
+import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
+import com.savvasdalkitsis.uhuruphotos.foundation.image.api.LocalAnimatedVideoThumbnails
+import com.savvasdalkitsis.uhuruphotos.foundation.image.api.model.LocalThumbnailImageLoader
 import com.savvasdalkitsis.uhuruphotos.foundation.navigation.api.LocalNavigator
+import com.savvasdalkitsis.uhuruphotos.foundation.theme.api.window.LocalWindowSize
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.text.state.Title
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.PreviewContextConfigurationEffect
 import org.junit.Assert.assertEquals
@@ -61,19 +82,31 @@ class GalleryTest {
     private val longTitle = "A trip through every small village along the northern coast in late summer"
     private val actions = mutableListOf<GalleryAction>()
 
-    private fun showGallery(state: () -> GalleryState) {
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    private fun showGallery(showSyncState: Boolean = false, state: () -> GalleryState) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.setContent {
             ComposeResourcesContext()
-            CompositionLocalProvider(LocalNavigator provides remember { mockk(relaxed = true) }) {
+            CompositionLocalProvider(
+                LocalAnimatedVideoThumbnails provides false,
+                LocalThumbnailImageLoader provides remember { ImageLoader(context) },
+                LocalNavigator provides remember { mockk(relaxed = true) },
+                LocalWindowSize provides WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+            ) {
                 SharedTransitionLayout {
-                    Gallery(
-                        modifier = Modifier,
-                        titleSharedElementId = null,
-                        state = state(),
-                        additionalActionBarContent = {},
-                        emptyContent = { Text("Nothing here") },
-                        action = { actions += it },
-                    )
+                    AnimatedContent(targetState = Unit) {
+                        CompositionLocalProvider(LocalNavAnimatedContentScope provides this) {
+                            Gallery(
+                                modifier = Modifier,
+                                titleSharedElementId = null,
+                                state = state(),
+                                showSyncState = showSyncState,
+                                additionalActionBarContent = {},
+                                emptyContent = { Text("Nothing here") },
+                                action = { actions += it },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -125,5 +158,31 @@ class GalleryTest {
         state = GalleryState(title = Title.Text("Winter"))
 
         composeRule.onNodeWithText("Winter").assertExists()
+    }
+
+    @Test
+    fun `shows sync state icons when enabled`() {
+        val hash = MediaItemHashModel(Md5Hash("0123456789abcdef0123456789abcdef"), 1)
+        val synced = GroupIdModel(
+            listOf(RemoteIdModel("remote", false, hash), LocalIdModel(1, 2, false, "content://1", "", hash)),
+            isVideo = false,
+            mediaHash = hash,
+        )
+        showGallery(showSyncState = true) {
+            GalleryState(
+                title = Title.Text("Camera"),
+                collageState = CollageState(
+                    clusters = persistentListOf(
+                        ClusterState(
+                            id = "day",
+                            displayTitle = "Today",
+                            cels = persistentListOf(CelState(MediaItemInstanceModel(synced, hash))),
+                        )
+                    )
+                ),
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Media fully synced").assertExists()
     }
 }

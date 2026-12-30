@@ -54,6 +54,7 @@ class BackupSelectedCelsTest {
     private val context = LocalAlbumActionsContext(
         localMediaUseCase = mockk<LocalMediaUseCase>(relaxed = true),
         portfolioUseCase = portfolioUseCase,
+        settingsUIUseCase = mockk(relaxed = true),
         uploadUseCase = uploadUseCase,
         navigator = mockk<Navigator>(relaxed = true),
         toaster = mockk<ToasterUseCase>(relaxed = true),

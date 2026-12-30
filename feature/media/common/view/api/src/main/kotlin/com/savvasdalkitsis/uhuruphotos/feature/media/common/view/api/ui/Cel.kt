@@ -66,6 +66,7 @@ import me.saket.telephoto.zoomable.ZoomablePeekOverlayBackdrop
 import me.saket.telephoto.zoomable.rememberZoomablePeekOverlayState
 import me.saket.telephoto.zoomable.zoomablePeekOverlay
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_favourite
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_play_filled
@@ -233,7 +234,11 @@ private fun SharedTransitionScope.Cel(
                     .padding(2.dp)
                     .alpha(0.7f),
             ) {
-                UhuruIcon(icon = id.syncState.icon, tint = Color.White)
+                UhuruIcon(
+                    icon = id.syncState.icon,
+                    contentDescription = stringResource(id.syncState.contentDescription),
+                    tint = Color.White,
+                )
             }
         }
     }

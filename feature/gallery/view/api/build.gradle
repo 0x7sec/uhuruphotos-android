@@ -34,6 +34,7 @@ dependencies {
             project(":foundation:ui:api"),
     )
     testImplementation(
+            libs.androidx.compose.material.windowsize,
             libs.bundles.test,
             libs.bundles.ui.test,
     )

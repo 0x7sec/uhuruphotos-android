@@ -17,6 +17,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.local.view.implementation.ui.sta
 
 import android.os.Parcelable
 import androidx.compose.runtime.Immutable
+import com.savvasdalkitsis.uhuruphotos.feature.feed.view.api.ui.state.FeedMediaItemSyncDisplayState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.parcelize.Parcelize
@@ -30,4 +31,5 @@ data class LocalAlbumState(
     val showCannotUploadDialog: Boolean = false,
     val showCannotCheckUploadStatusDialog: Boolean = false,
     val showUpsellDialog: Boolean = false,
+    val syncItemDisplay: FeedMediaItemSyncDisplayState = FeedMediaItemSyncDisplayState.default,
 ) : Parcelable
