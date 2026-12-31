@@ -18,6 +18,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementati
 import app.cash.sqldelight.Query
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.entities.media.DbRemoteMediaCollections
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaCollectionsQueries
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummaryQueries
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.model.RemoteMediaCollectionsFilterModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaDayCompleteResponse
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaDaySummaryResponse
@@ -45,7 +46,8 @@ class RemoteMediaCollectionsRepositoryTest {
 
     private val service: RemoteMediaCollectionsService = mockk()
     private val queries: RemoteMediaCollectionsQueries = mockk()
-    private val underTest = RemoteMediaCollectionsRepository(service, queries)
+    private val summaryQueries: RemoteMediaItemSummaryQueries = mockk()
+    private val underTest = RemoteMediaCollectionsRepository(service, queries, summaryQueries)
     private val timeline = RemoteMediaCollectionsFilterModel.Timeline
     private val timelineQuery = mapOf("archived" to "false")
 
@@ -166,13 +168,36 @@ class RemoteMediaCollectionsRepositoryTest {
     fun `an incremental refresh only lists days whose count changed`() = runTest {
         coEvery { service.getDays(timelineQuery) } returns
             days(day("20240501", 3), day("20240502", 2), day("20240503", 1))
-        every { queries.get("20240501") } returns query(collection("20240501", 3))
-        every { queries.get("20240502") } returns query(collection("20240502", 5))
+        every { queries.get("20240501") } returns query(collection("20240501", 3, "2024-05-01"))
+        every { summaryQueries.countForAlbum("20240501") } returns countQuery(3L)
+        every { queries.get("20240502") } returns query(collection("20240502", 5, "2024-05-01"))
         every { queries.get("20240503") } returns query(null)
 
         val changed = underTest.getCollections(timeline.copy(modifiedSince = "2026-01-01T00:00:00Z"))
 
         assertEquals(listOf("20240502", "20240503"), changed.map { it.id })
+    }
+
+    @Test
+    fun `an incremental refresh refetches a day whose cached summary count is behind`() = runTest {
+        coEvery { service.getDays(timelineQuery) } returns days(day("20240501", 3))
+        every { queries.get("20240501") } returns query(collection("20240501", 3, "2024-05-01"))
+        every { summaryQueries.countForAlbum("20240501") } returns countQuery(1L)
+
+        val changed = underTest.getCollections(timeline.copy(modifiedSince = "2026-01-01T00:00:00Z"))
+
+        assertEquals(listOf("20240501"), changed.map { it.id })
+    }
+
+    @Test
+    fun `an incremental refresh refetches a day whose date changed`() = runTest {
+        coEvery { service.getDays(timelineQuery) } returns days(day("20240501", 3))
+        every { queries.get("20240501") } returns query(collection("20240501", 3, "2024-04-30"))
+        every { summaryQueries.countForAlbum("20240501") } returns countQuery(3L)
+
+        val changed = underTest.getCollections(timeline.copy(modifiedSince = "2026-01-01T00:00:00Z"))
+
+        assertEquals(listOf("20240501"), changed.map { it.id })
     }
 
     @Test
@@ -198,7 +223,12 @@ class RemoteMediaCollectionsRepositoryTest {
 
     private fun summary(id: String) = RemoteMediaItemSummaryResponse(id = id, date = null)
 
-    private fun collection(id: String, count: Int) = DbRemoteMediaCollections(id, null, null, null, true, count)
+    private fun collection(id: String, count: Int, date: String? = null) =
+        DbRemoteMediaCollections(id, date, null, null, true, count)
+
+    private fun countQuery(count: Long): Query<Long> = mockk {
+        every { executeAsOne() } returns count
+    }
 
     private fun query(result: DbRemoteMediaCollections?): Query<DbRemoteMediaCollections> = mockk {
         every { executeAsOneOrNull() } returns result

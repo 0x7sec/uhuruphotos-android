@@ -15,8 +15,10 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.repository
 
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions.awaitSingle
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions.awaitSingleOrNull
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaCollectionsQueries
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummaryQueries
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.model.RemoteMediaCollectionsFilterModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaDayCompleteResponse
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaDaySummaryResponse
@@ -31,6 +33,7 @@ import javax.inject.Singleton
 class RemoteMediaCollectionsRepository @Inject constructor(
     private val service: RemoteMediaCollectionsService,
     private val remoteMediaCollectionsQueries: RemoteMediaCollectionsQueries,
+    private val remoteMediaItemSummaryQueries: RemoteMediaItemSummaryQueries,
 ) {
 
     @Volatile
@@ -64,8 +67,11 @@ class RemoteMediaCollectionsRepository @Inject constructor(
             .map { it.toDaySummary() }
             .filter { filter.modifiedSince == null || it.changedLocally() }
 
-    private suspend fun RemoteMediaDaySummaryResponse.changedLocally(): Boolean =
-        remoteMediaCollectionsQueries.get(id).awaitSingleOrNull()?.numberOfItems != numberOfItems
+    private suspend fun RemoteMediaDaySummaryResponse.changedLocally(): Boolean {
+        val stored = remoteMediaCollectionsQueries.get(id).awaitSingleOrNull() ?: return true
+        if (stored.numberOfItems != numberOfItems || stored.date != date) return true
+        return remoteMediaItemSummaryQueries.countForAlbum(id).awaitSingle().toInt() != numberOfItems
+    }
 
     private suspend fun legacyCollections(filter: RemoteMediaCollectionsFilterModel) =
         service.getLegacyDays(filter.toLegacyQuery()).results

@@ -48,6 +48,9 @@ DELETE FROM remoteMediaItemSummary WHERE containerId=?;
 getPhotoSummariesForAlbum:
 SELECT id, url FROM remoteMediaItemSummary WHERE containerId=?;
 
+countForAlbum:
+SELECT count(id) FROM remoteMediaItemSummary WHERE containerId = :containerId;
+
 setRating:
 UPDATE remoteMediaItemSummary SET rating = :rating WHERE id = :id;
 
