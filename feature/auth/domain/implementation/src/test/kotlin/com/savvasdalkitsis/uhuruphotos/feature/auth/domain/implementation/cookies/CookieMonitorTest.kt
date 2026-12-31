@@ -18,7 +18,10 @@ package com.savvasdalkitsis.uhuruphotos.feature.auth.domain.implementation.cooki
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -68,5 +71,22 @@ class CookieMonitorTest {
         assertEquals(2, logged.size)
         assertTrue(logged.toString(), logged.none { "secret" in it })
         assertTrue(logged.toString(), "authelia_session" in logged.last())
+    }
+
+    @Test
+    fun `keeps waiting while the cookie jar is still empty`() = runBlocking {
+        var reads = 0
+        val cookies = mockk<WebCookies> {
+            every { getCookie("https://server") } answers {
+                reads++
+                if (reads >= 2) "sessionid=session-secret; authelia_session=auth-secret" else ""
+            }
+        }
+        val job = CookieMonitor(serverUseCase, cookies).monitor(EmptyCoroutineContext)
+
+        val finished = withTimeoutOrNull(5_000) { job.join(); true }
+
+        assertTrue("monitor exited after ${reads} cookie reads", finished == true)
+        assertTrue(reads >= 2)
     }
 }

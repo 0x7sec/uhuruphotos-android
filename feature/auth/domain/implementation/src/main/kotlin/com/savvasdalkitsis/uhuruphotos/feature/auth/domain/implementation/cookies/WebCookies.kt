@@ -28,7 +28,7 @@ class WebCookies internal constructor(
     @Inject constructor() : this({ CookieManager.getInstance() })
 
     fun getCookie(url: String?): String? = url?.let {
-        withCookieManager { getCookie(url) }
+        withCookieManager { getCookie(url) ?: "" }
     }
 
     fun setCookie(url: String?, value: String) {

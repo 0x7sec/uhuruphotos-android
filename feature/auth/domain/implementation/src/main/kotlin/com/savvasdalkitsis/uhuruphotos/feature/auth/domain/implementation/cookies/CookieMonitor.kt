@@ -37,12 +37,12 @@ class CookieMonitor @Inject constructor(
 
     override fun monitor(context: CoroutineContext): Job = CoroutineScope(Dispatchers.IO + context).launch {
         val server = serverUseCase.getServerUrl()
-        var cookie: String?
+        var cookie: String
         do {
-            cookie = cookies.getCookie(server)
+            cookie = cookies.getCookie(server) ?: return@launch
             log { "Cookies present: ${cookie.names()}" }
             delay(500)
-        } while (cookie?.contains("_forward_auth=") == false && !cookie.contains("authelia_session="))
+        } while (!cookie.contains("_forward_auth=") && !cookie.contains("authelia_session="))
     }
 
     private fun String?.names() = orEmpty().split(";").map { it.substringBefore("=").trim() }.filter { it.isNotEmpty() }
