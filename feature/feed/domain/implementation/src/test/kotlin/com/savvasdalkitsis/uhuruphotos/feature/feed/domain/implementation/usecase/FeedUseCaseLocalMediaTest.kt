@@ -76,6 +76,35 @@ class FeedUseCaseLocalMediaTest {
         )
     }
 
+    @Test
+    fun `matches a local photo whose local date matches an earlier remote day before adding local only items`() = runTest {
+        val sharedHash = MediaItemHashModel.fromRemoteMediaHash("sharedHash", 0)
+        val localCopy = MediaItemInstanceModel(
+            id = MediaIdModel.LocalIdModel(2, 0, false, "", "", sharedHash),
+            mediaHash = sharedHash,
+            displayDayDate = "day2",
+        )
+        feedRepository.returnsRemoteFeed(
+            "day2" to listOf(mediaItem("other")),
+            "day1" to listOf(mediaItem("remote", hash = "sharedHash")),
+        )
+        mediaUseCase.returnsLocalMedia(primaryFolder = localFolder(100) to listOf(localCopy))
+
+        assertFeed(
+            mediaCollection("day2", remote("other")),
+            MediaCollectionModel(
+                id = "day1",
+                mediaItems = listOf(
+                    mediaGroup(
+                        mediaItem(remote("remote", hash = "sharedHash"), "day1").copy(mediaHash = sharedHash),
+                        localCopy,
+                    )
+                ),
+                displayTitle = "day1",
+            ),
+        )
+    }
+
     private suspend fun assertFeed(vararg collections: MediaCollectionModel) {
         underTest.observeFeed(FeedFetchTypeModel.ALL, false).test {
             assertEquals(collections.toList(), awaitItem())

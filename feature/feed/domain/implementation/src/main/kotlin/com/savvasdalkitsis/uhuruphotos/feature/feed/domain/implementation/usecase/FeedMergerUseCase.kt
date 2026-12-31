@@ -39,10 +39,10 @@ internal class FeedMergerUseCase(
             .map { day ->
                 day.mergeLocalMediaWithRemote(remainingLocalMedia)
             }
+            .toList()
             .map { day ->
                 day.addLocalMediaToDay(remainingLocalMedia)
             }
-            .toList()
 
         val localOnlyDays = remainingLocalMedia.remaining()
             .groupBy { it.displayDayDate }
