@@ -24,8 +24,10 @@ import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.set
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.group.state.CollapsibleGroupState
 import org.jetbrains.compose.resources.StringResource
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
+import uhuruphotos_android.foundation.strings.api.generated.resources.account
 import uhuruphotos_android.foundation.strings.api.generated.resources.advanced
 import uhuruphotos_android.foundation.strings.api.generated.resources.biometrics
+import uhuruphotos_android.foundation.strings.api.generated.resources.change_password
 import uhuruphotos_android.foundation.strings.api.generated.resources.cloud_sync
 import uhuruphotos_android.foundation.strings.api.generated.resources.collage
 import uhuruphotos_android.foundation.strings.api.generated.resources.feed
@@ -38,6 +40,7 @@ import uhuruphotos_android.foundation.strings.api.generated.resources.lightbox_p
 import uhuruphotos_android.foundation.strings.api.generated.resources.local_media
 import uhuruphotos_android.foundation.strings.api.generated.resources.maps
 import uhuruphotos_android.foundation.strings.api.generated.resources.privacy_security
+import uhuruphotos_android.foundation.strings.api.generated.resources.profile
 import uhuruphotos_android.foundation.strings.api.generated.resources.progress
 import uhuruphotos_android.foundation.strings.api.generated.resources.search
 import uhuruphotos_android.foundation.strings.api.generated.resources.server
@@ -57,6 +60,9 @@ class SettingsViewStateController @Inject constructor(
 ) {
     private val allGroups = mutableSetOf<CollapsibleGroupState>()
 
+    val profile = group(string.profile, "settings:group:profile")
+    val profileAccount = group(string.account, "settings:group:profile:account")
+    val profilePassword = group(string.change_password, "settings:group:profile:password")
     val ui = group(string.ui, "settings:group:ui")
     val uiFeed = group(string.feed, "settings:group:ui:feed")
     val uiCollage = group(string.collage, "settings:group:ui:collage")

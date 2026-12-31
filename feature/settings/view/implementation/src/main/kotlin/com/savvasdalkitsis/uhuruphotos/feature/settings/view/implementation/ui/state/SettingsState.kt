@@ -66,4 +66,5 @@ data class SettingsState(
     val activeServerUrl: String = "",
     val isUsingLocalServer: Boolean = false,
     val isServerScanning: Boolean = false,
+    val profileState: ProfileSettingsState = ProfileSettingsState(),
 )

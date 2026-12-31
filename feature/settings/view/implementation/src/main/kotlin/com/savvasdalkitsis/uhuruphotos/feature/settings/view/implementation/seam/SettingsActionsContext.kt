@@ -29,6 +29,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.settings.domain.api.usecase.Setti
 import com.savvasdalkitsis.uhuruphotos.feature.settings.domain.api.usecase.SettingsUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.usecase.UploadUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.uploads.domain.api.usecase.UploadsUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.user.domain.api.usecase.UserUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.welcome.domain.api.usecase.WelcomeUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.biometrics.api.usecase.BiometricsUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.log.api.usecase.FeedbackUseCase
@@ -62,6 +63,8 @@ class SettingsActionsContext @Inject constructor(
     val serverUseCase: ServerUseCase,
     val serverAutoSelector: ServerAutoSelectorUseCase,
     val authenticationLoginUseCase: AuthenticationLoginUseCase,
+    val userUseCase: UserUseCase,
+    val avatarImageCompressor: AvatarImageCompressor,
 ) {
 
     fun authenticateIfNeeded(

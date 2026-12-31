@@ -102,6 +102,16 @@ internal fun Settings(
                 itemSpacing = 8.dp,
                 columnCount = columns,
             ) {
+                if (state.hasRemoteAccess) {
+                    UhuruSuperGroup(controller.profile) {
+                        UhuruCollapsibleGroup(groupState = controller.profileAccount) {
+                            SettingsProfileAccount(state, action)
+                        }
+                        UhuruCollapsibleGroup(groupState = controller.profilePassword) {
+                            SettingsProfilePassword(state, action)
+                        }
+                    }
+                }
                 UhuruSuperGroup(controller.ui) {
                     UhuruCollapsibleGroup(groupState = controller.uiFeed) {
                         SettingsFeedUI(state, action)
@@ -127,9 +137,6 @@ internal fun Settings(
                     UhuruCollapsibleGroup(groupState = controller.uiLibrary) {
                         SettingsLibrary(state, action)
                     }
-//                    Group(controller.uiVideo) {
-//                        SettingsVideo(state, action)
-//                    }
                     val mapProvider = state.mapProviderState
                     if (mapProvider is SelectedState) {
                         UhuruCollapsibleGroup(groupState = controller.uiMaps) {
@@ -219,79 +226,32 @@ private fun SettingsPreview() {
 private fun preferences() = object : Preferences {
     override fun remove(key: String) {}
     override fun contains(key: String): Boolean = true
-
     override fun getBoolean(key: String, defaultValue: Boolean): Boolean = false
-
     override fun observeBoolean(key: String, defaultValue: Boolean): Flow<Boolean> = flowOf(false)
-
-    override fun setBoolean(key: String, value: Boolean) {
-    }
-
+    override fun setBoolean(key: String, value: Boolean) {}
     override fun getInt(key: String, defaultValue: Int): Int = 0
-
     override fun getNullableInt(key: String, defaultValue: Int?): Int = 0
-
     override fun observeInt(key: String, defaultValue: Int): Flow<Int> = flowOf(0)
-
-    override fun setInt(key: String, value: Int) {
-    }
-
+    override fun setInt(key: String, value: Int) {}
     override fun getDouble(key: String, defaultValue: Double): Double = 0.0
-
     override fun getNullableDouble(key: String, defaultValue: Double?): Double = 0.0
-
     override fun observeDouble(key: String, defaultValue: Double): Flow<Double> = flowOf(0.0)
-
-    override fun setDouble(key: String, value: Double) {
-    }
-
+    override fun setDouble(key: String, value: Double) {}
     override fun getFloat(key: String, defaultValue: Float): Float = 0f
-
     override fun getNullableFloat(key: String, defaultValue: Float?): Float? = 0f
-
     override fun observeFloat(key: String, defaultValue: Float): Flow<Float> = flowOf(0f)
-
-    override fun setFloat(key: String, value: Float) {
-    }
-
+    override fun setFloat(key: String, value: Float) {}
     override fun getString(key: String, defaultValue: String): String = "test"
-
     override fun getNullableString(key: String, defaultValue: String?): String? = "test"
-
     override fun observeString(key: String, defaultValue: String): Flow<String> = flowOf("test")
-
     override fun observeNullableString(key: String, defaultValue: String?): Flow<String?> = flowOf("test")
-
-    override fun setString(key: String, value: String) {
-    }
-
+    override fun setString(key: String, value: String) {}
     override fun getStringSet(key: String, defaultValue: Set<String>): Set<String> = emptySet()
-
     override fun observeStringSet(key: String, defaultValue: Set<String>): Flow<Set<String>> = emptyFlow()
-
-    override fun setStringSet(key: String, value: Set<String>) {
-    }
-
+    override fun setStringSet(key: String, value: Set<String>) {}
     override fun <T : Enum<T>> getEnum(key: String, defaultValue: T, factory: (String) -> T): T = defaultValue
-
-    override fun <T : Enum<T>> getEnumNullable(
-        key: String,
-        defaultValue: T?,
-        factory: (String) -> T
-    ): T? = defaultValue
-
-    override fun <T : Enum<T>> observeEnum(
-        key: String,
-        defaultValue: T,
-        factory: (String) -> T
-    ): Flow<T> = emptyFlow()
-
-    override fun <T : Enum<T>> observeEnumNullable(
-        key: String,
-        defaultValue: T?,
-        factory: (String) -> T
-    ): Flow<T?> = emptyFlow()
-
-    override fun <T : Enum<T>> setEnum(key: String, value: T, factory: (String) -> T) {
-    }
+    override fun <T : Enum<T>> getEnumNullable(key: String, defaultValue: T?, factory: (String) -> T): T? = defaultValue
+    override fun <T : Enum<T>> observeEnum(key: String, defaultValue: T, factory: (String) -> T): Flow<T> = emptyFlow()
+    override fun <T : Enum<T>> observeEnumNullable(key: String, defaultValue: T?, factory: (String) -> T): Flow<T?> = emptyFlow()
+    override fun <T : Enum<T>> setEnum(key: String, value: T, factory: (String) -> T) {}
 }

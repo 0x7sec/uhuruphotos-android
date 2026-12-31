@@ -151,6 +151,7 @@ data object LoadSettings : SettingsAction() {
             uploadUseCase.observeSingleCanUpload()
                 .map(::SetUploadCapability),
             with(LoadServerSettings) { handle(state) },
+            with(LoadProfileSettings) { handle(state) },
         )
     }}
 

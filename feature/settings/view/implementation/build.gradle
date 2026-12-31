@@ -5,11 +5,15 @@ plugins {
 
 android {
     namespace 'com.savvasdalkitsis.uhuruphotos.feature.settings.view.implementation'
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
 }
 
 dependencies {
 
     implementation(
+            libs.androidx.activity,
             libs.androidx.compose.foundation,
             libs.androidx.compose.foundation.layout,
             libs.androidx.compose.material3,
@@ -18,6 +22,8 @@ dependencies {
             libs.androidx.work,
             libs.bundles.androidx.compose.animation,
             libs.bundles.autodagger,
+            libs.exif,
+            libs.hilt,
             project(":feature:about:view:api"),
             project(":feature:auth:domain:api"),
             project(":feature:avatar:domain:api"),
@@ -31,6 +37,7 @@ dependencies {
             project(":feature:upload:domain:api"),
             project(":feature:uploads:domain:api"),
             project(":feature:uploads:view:api"),
+            project(":feature:user:domain:api"),
             project(":feature:welcome:domain:api"),
             project(":foundation:biometrics:api"),
             project(":foundation:icons:api"),
@@ -38,6 +45,7 @@ dependencies {
             project(":foundation:log:api"),
             project(":foundation:navigation:api"),
             project(":foundation:preferences:api"),
+            project(":foundation:result:api"),
             project(":foundation:strings:api"),
             project(":foundation:system:api"),
             project(":foundation:toaster:api"),
@@ -45,6 +53,12 @@ dependencies {
     )
     debugImplementation(
             libs.androidx.compose.ui.tooling,
+    )
+    testImplementation(
+            libs.bundles.test,
+            libs.bundles.ui.test,
+            libs.coil.compose,
+            libs.robolectric,
     )
     ksp libs.autodagger.ksp
 }
