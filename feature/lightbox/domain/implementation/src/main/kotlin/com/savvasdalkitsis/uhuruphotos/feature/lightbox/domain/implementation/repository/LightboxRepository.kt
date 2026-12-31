@@ -17,8 +17,10 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.domain.implementation.r
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.coroutines.coroutineBinding
+import com.github.michaelbull.result.onSuccess
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.entities.media.DbRemoteMediaItemDetails
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions.awaitSingleOrNull
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.lightbox.LightboxDetailsQueries
@@ -92,6 +94,26 @@ class LightboxRepository @Inject constructor(
                 hash = remote.imageHash,
                 peopleInMediaItem = remote.peopleNames,
                 searchCaptions = remote.captions,
+                userCaption = remote.userCaption,
+                things = remote.things,
+                md5 = mediaHash.md5.value,
+            )
+        }
+    }
+
+    suspend fun saveCaption(
+        id: MediaIdModel<*>,
+        mediaHash: MediaItemHashModel,
+        caption: String,
+    ): SimpleResult {
+        val remoteId = id.findRemote?.value
+            ?: return Err(IllegalStateException("Cannot save caption for local-only media"))
+        return remoteMediaUseCase.saveCaption(remoteId, caption).onSuccess {
+            if (getDbDetails(mediaHash.md5) == null) {
+                lightboxDetailsQueries.touch(mediaHash.md5.value)
+            }
+            lightboxDetailsQueries.updateUserCaption(
+                userCaption = caption.trim().ifEmpty { null },
                 md5 = mediaHash.md5.value,
             )
         }
@@ -130,9 +152,9 @@ class LightboxRepository @Inject constructor(
             localPaths = localPaths?.deserializePaths ?: emptySet(),
             hash = hash,
             peopleInMediaItem = peopleInMediaItem,
-            searchCaptions = searchCaptions?.split(",")?.toList().orEmpty()
-                .map { it.trim() }
-                .toSet(),
+            searchCaptions = emptySet(),
+            userCaption = userCaption,
+            things = things?.deserializePaths ?: emptySet(),
             size = size,
             exifData = ExifDataModel(
                 fStop = fStop,

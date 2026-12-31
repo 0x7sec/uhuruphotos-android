@@ -24,6 +24,7 @@ data class RemoteMediaItemResponseData(
     @field:Json(name = "id") val id: String? = null,
     @field:Json(name = "exif_timestamp") val timestamp: String?,
     @field:Json(name = "search_captions") val captions: String?,
+    @field:Json(name = "captions_json") val captionsJson: Map<String, Any?>? = null,
     @field:Json(name = "search_location") val location: String?,
     @field:Json(name = "thumbnail_url") val thumbnailUrl: String?,
     @field:Json(name = "thumbnail_height") val thumbnailHeight: String?,
@@ -90,4 +91,8 @@ fun RemoteMediaItemResponseData.toDbModel() = DbRemoteMediaItemDetails(
     peopleNames = serializePeople,
     imagePath = serializePaths,
     remoteId = id,
+    userCaption = RemoteMediaCaptionsParser.extractUserCaption(captionsJson),
+    things = RemoteMediaCaptionsParser.extractThings(captionsJson)
+        .takeIf { it.isNotEmpty() }
+        ?.serializePaths,
 )

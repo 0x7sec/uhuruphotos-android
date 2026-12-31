@@ -45,7 +45,9 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.h
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.contentHash
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.toDbModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.RemoteMediaService
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaSaveCaptionRequestData
 import com.savvasdalkitsis.uhuruphotos.foundation.log.api.runCatchingWithLog
+import com.savvasdalkitsis.uhuruphotos.foundation.result.api.SimpleResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -176,6 +178,18 @@ class RemoteMediaRepository @Inject constructor(
     fun setMediaItemRating(id: String, rating: Int) {
         remoteMediaItemDetailsQueries.setRating(rating, id)
         remoteMediaItemSummaryQueries.setRating(rating, id)
+    }
+
+    suspend fun saveCaption(id: String, caption: String): SimpleResult = runCatchingWithLog {
+        val hash = contentHashOf(id)
+        val trimmed = caption.trim()
+        val response = remoteMediaService.saveCaption(
+            RemoteMediaSaveCaptionRequestData(imageHash = hash, caption = trimmed)
+        )
+        if (!response.isSuccessful || response.body()?.status == false) {
+            throw IllegalStateException("Failed to save caption: HTTP ${response.code()}")
+        }
+        remoteMediaItemDetailsQueries.updateUserCaption(trimmed.ifEmpty { null }, id)
     }
 
     fun trashMediaItem(id: String) {

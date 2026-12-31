@@ -1,0 +1,4 @@
+ALTER TABLE remoteMediaItemDetails ADD COLUMN userCaption TEXT;
+ALTER TABLE remoteMediaItemDetails ADD COLUMN things TEXT;
+ALTER TABLE lightboxDetails ADD COLUMN userCaption TEXT;
+ALTER TABLE lightboxDetails ADD COLUMN things TEXT;

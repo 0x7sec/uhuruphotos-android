@@ -65,8 +65,14 @@ class RemoteMediaUseCase @Inject constructor(
 ) : RemoteMediaUseCase {
 
     override fun observeAllRemoteMediaDetails() = remoteMediaRepository.observeAllMediaItemDetails()
-
     override fun observeAllRemoteMediaSummaries() = remoteMediaRepository.observeAllRemoteMediaSummaries()
+    override fun observeHiddenRemoteMedia(): Flow<List<DbRemoteMediaItemSummary>> = remoteMediaRepository.observeHiddenMedia()
+    override fun observeRemoteMediaItemDetails(id: String): Flow<DbRemoteMediaItemDetails> = remoteMediaRepository.observeMediaItemDetails(id).distinctUntilChanged()
+    override suspend fun getRemoteMediaItemSummary(id: String): Result<RemoteMediaItemSummaryStatus, Throwable> = remoteMediaRepository.getOrRefreshRemoteMediaItemSummary(id)
+    override suspend fun getHiddenMediaSummaries(): List<DbRemoteMediaItemSummary> = remoteMediaRepository.getHiddenMedia()
+    override suspend fun saveCaption(id: String, caption: String): SimpleResult = remoteMediaRepository.saveCaption(id, caption)
+    override suspend fun refreshDetailsNowIfMissing(id: String): Result<MediaOperationResultModel, Throwable> = remoteMediaRepository.refreshDetailsNowIfMissing(id)
+    override suspend fun refreshDetailsNow(id: String): SimpleResult = remoteMediaRepository.refreshDetailsNow(id)
 
     override fun observeFavouriteRemoteMedia(): Flow<Result<List<DbRemoteMediaItemSummary>, Throwable>> =
         flow {
@@ -77,33 +83,15 @@ class RemoteMediaUseCase @Inject constructor(
             )
         }
 
-    override fun observeHiddenRemoteMedia(): Flow<List<DbRemoteMediaItemSummary>> =
-        remoteMediaRepository.observeHiddenMedia()
-
-    override fun observeRemoteMediaItemDetails(id: String): Flow<DbRemoteMediaItemDetails> =
-        remoteMediaRepository.observeMediaItemDetails(id).distinctUntilChanged()
-
-    override suspend fun getRemoteMediaItemSummary(id: String): Result<RemoteMediaItemSummaryStatus, Throwable> =
-        remoteMediaRepository.getOrRefreshRemoteMediaItemSummary(id)
-
     override suspend fun getFavouriteMediaSummariesCount(): Result<Long, Throwable> = withFavouriteThreshold {
         remoteMediaRepository.getFavouriteMediaCount(it)
     }
-
-    override suspend fun getHiddenMediaSummaries(): List<DbRemoteMediaItemSummary> =
-        remoteMediaRepository.getHiddenMedia()
 
     override suspend fun setMediaItemFavourite(id: String, favourite: Boolean): SimpleResult =
         userUseCase.getRemoteUserOrRefresh().andThenTry {
             remoteMediaRepository.setMediaItemRating(id, it.favoriteMinRating?.takeIf { favourite } ?: 0)
             remoteMediaItemWorkScheduler.scheduleMediaItemFavourite(id, favourite)
         }.simple()
-
-    override suspend fun refreshDetailsNowIfMissing(id: String): Result<MediaOperationResultModel, Throwable> =
-        remoteMediaRepository.refreshDetailsNowIfMissing(id)
-
-    override suspend fun refreshDetailsNow(id: String): SimpleResult =
-        remoteMediaRepository.refreshDetailsNow(id)
 
     override suspend fun refreshFavouriteMedia(): SimpleResult =
         resultWithFavouriteThreshold { favouriteThreshold -> refreshFavourites(favouriteThreshold) }

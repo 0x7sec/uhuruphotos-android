@@ -28,6 +28,8 @@ data class LightboxDetailsModel(
     val hash: String? = null,
     val peopleInMediaItem: List<People> = emptyList(),
     val searchCaptions: Set<String> = emptySet(),
+    val userCaption: String? = null,
+    val things: Set<String> = emptySet(),
     val size: String? = null,
     val exifData: ExifDataModel = ExifDataModel(),
 )

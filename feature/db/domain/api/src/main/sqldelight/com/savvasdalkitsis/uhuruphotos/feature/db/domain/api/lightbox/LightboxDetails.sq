@@ -19,7 +19,9 @@ CREATE TABLE lightboxDetails (
     subjectDistance TEXT,
     digitalZoomRatio TEXT,
     width INTEGER AS kotlin.Int,
-    height INTEGER AS kotlin.Int
+    height INTEGER AS kotlin.Int,
+    userCaption TEXT,
+    things TEXT
 );
 
 get:
@@ -48,7 +50,15 @@ SET formattedDatetime = :formattedDateTime,
     hash = :hash,
     remotePaths = :remotePaths,
     peopleInMediaItem = :peopleInMediaItem,
-    searchCaptions = :searchCaptions
+    searchCaptions = :searchCaptions,
+    userCaption = :userCaption,
+    things = :things
+WHERE
+    md5 = :md5;
+
+updateUserCaption:
+UPDATE lightboxDetails
+SET userCaption = :userCaption
 WHERE
     md5 = :md5;
 

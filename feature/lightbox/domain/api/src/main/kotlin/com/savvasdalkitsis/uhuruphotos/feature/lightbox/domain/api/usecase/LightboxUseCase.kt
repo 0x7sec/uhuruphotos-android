@@ -27,4 +27,5 @@ interface LightboxUseCase {
     fun observeLightboxItemDetails(mediaHash: MediaItemHashModel): Flow<LightboxDetailsModel>
     fun saveMetadata(mediaHash: MediaItemHashModel, metadata: MediaItemMetadataModel)
     suspend fun refreshMediaDetails(mediaId: MediaIdModel<*>, mediaHash: MediaItemHashModel): SimpleResult
+    suspend fun saveCaption(mediaId: MediaIdModel<*>, mediaHash: MediaItemHashModel, caption: String): SimpleResult
 }

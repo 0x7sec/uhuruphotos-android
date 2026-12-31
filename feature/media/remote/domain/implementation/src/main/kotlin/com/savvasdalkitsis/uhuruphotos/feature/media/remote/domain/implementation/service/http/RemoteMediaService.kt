@@ -23,7 +23,9 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementatio
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemDeleteRequestData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemDeletedRequestData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaItemFavouriteRequestData
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaSaveCaptionRequestData
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaOperationResponseData
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaSaveCaptionResponseData
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -60,6 +62,11 @@ interface RemoteMediaService {
 
     @POST("/api/photosedit/empty-trash/")
     suspend fun emptyTrash(): Response<RemoteMediaEmptyTrashResponseData>
+
+    @POST("/api/photosedit/savecaption/")
+    suspend fun saveCaption(
+        @Body request: RemoteMediaSaveCaptionRequestData
+    ): Response<RemoteMediaSaveCaptionResponseData>
 
     @GET("/api/exists/{hash}/")
     suspend fun exists(@Path("hash") hash: String): RemoteMediaExistsResponseData

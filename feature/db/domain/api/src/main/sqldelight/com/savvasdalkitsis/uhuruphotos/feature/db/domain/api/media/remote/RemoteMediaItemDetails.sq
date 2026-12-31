@@ -16,7 +16,9 @@ CREATE TABLE remoteMediaItemDetails (
   rating INTEGER AS kotlin.Int,
   peopleNames TEXT,
   imagePath TEXT,
-  remoteId TEXT
+  remoteId TEXT,
+  userCaption TEXT,
+  things TEXT
 );
 
 getAll:
@@ -31,6 +33,9 @@ INSERT OR REPLACE INTO remoteMediaItemDetails VALUES ?;
 
 setRating:
 UPDATE remoteMediaItemDetails SET rating = :rating WHERE remoteId = :id OR imageHash = :id;
+
+updateUserCaption:
+UPDATE remoteMediaItemDetails SET userCaption = :userCaption WHERE remoteId = :id OR imageHash = :id;
 
 delete:
 DELETE FROM remoteMediaItemDetails WHERE remoteId = :id OR imageHash = :id;

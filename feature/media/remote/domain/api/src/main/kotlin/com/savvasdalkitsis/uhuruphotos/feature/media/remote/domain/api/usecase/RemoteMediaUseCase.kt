@@ -48,6 +48,8 @@ interface RemoteMediaUseCase {
 
     suspend fun setMediaItemFavourite(id: String, favourite: Boolean): SimpleResult
 
+    suspend fun saveCaption(id: String, caption: String): SimpleResult
+
     suspend fun refreshDetailsNowIfMissing(id: String): Result<MediaOperationResultModel, Throwable>
 
     suspend fun refreshDetailsNow(id: String): SimpleResult

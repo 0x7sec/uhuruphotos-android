@@ -27,11 +27,18 @@ import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.Remote
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummary
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummaryQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaTrashQueries
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.RemoteMediaService
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.request.RemoteMediaSaveCaptionRequestData
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.service.http.response.RemoteMediaSaveCaptionResponseData
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.Response
 
 class RemoteMediaRepositoryTest {
 
@@ -47,11 +54,13 @@ class RemoteMediaRepositoryTest {
         override fun encode(value: Float) = value.toDouble()
     }
     private val summaries = RemoteMediaItemSummaryQueries(driver, RemoteMediaItemSummary.Adapter(ratios, ratings))
+    private val detailQueries = RemoteMediaItemDetailsQueries(driver, RemoteMediaItemDetails.Adapter(ratings))
+    private val remoteMediaService: RemoteMediaService = mockk()
     private val underTest = RemoteMediaRepository(
         remoteMediaCollectionsQueries = mockk(),
-        remoteMediaItemDetailsQueries = RemoteMediaItemDetailsQueries(driver, RemoteMediaItemDetails.Adapter(ratings)),
+        remoteMediaItemDetailsQueries = detailQueries,
         remoteMediaItemSummaryQueries = summaries,
-        remoteMediaService = mockk(),
+        remoteMediaService = remoteMediaService,
         remoteMediaTrashQueries = RemoteMediaTrashQueries(driver, mockk()),
         lightboxDetailsQueries = mockk(),
         autoAlbumPhotosQueries = autoAlbumPhotos,
@@ -71,7 +80,7 @@ class RemoteMediaRepositoryTest {
         RemoteMediaItemSummary("photo", null, "url", null, null, null, null, null, null, rating, null, null, "day")
 
     private fun details(rating: Int) = RemoteMediaItemDetails(
-        "hash", null, null, null, null, null, null, null, null, null, null, null, null, false, rating, null, null, "photo",
+        "hash", null, null, null, null, null, null, null, null, null, null, null, null, false, rating, null, null, "photo", null, null,
     )
 
     @Test
@@ -120,5 +129,19 @@ class RemoteMediaRepositoryTest {
         summaries.insert(item)
 
         assertEquals(listOf(item), underTest.observeAllRemoteMediaSummaries().first())
+    }
+
+    @Test
+    fun `saves caption via API using image hash and updates local remoteMediaItemDetails`() = runTest {
+        detailQueries.insert(details(rating = 0))
+        coEvery {
+            remoteMediaService.saveCaption(RemoteMediaSaveCaptionRequestData("hash", "Diploma scan"))
+        } returns Response.success(RemoteMediaSaveCaptionResponseData(status = true))
+
+        val result = underTest.saveCaption("photo", "  Diploma scan  ")
+
+        assertTrue(result.isOk)
+        assertEquals("Diploma scan", detailQueries.getMediaItem("photo").executeAsOne().userCaption)
+        coVerify { remoteMediaService.saveCaption(RemoteMediaSaveCaptionRequestData("hash", "Diploma scan")) }
     }
 }

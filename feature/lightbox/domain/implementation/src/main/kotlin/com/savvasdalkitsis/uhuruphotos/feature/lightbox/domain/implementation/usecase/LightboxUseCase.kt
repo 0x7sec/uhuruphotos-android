@@ -39,5 +39,11 @@ class LightboxUseCase @Inject constructor(
     override fun saveMetadata(mediaHash: MediaItemHashModel, metadata: MediaItemMetadataModel) {
         lightboxRepository.saveMetadata(mediaHash.md5, metadata)
     }
+
+    override suspend fun saveCaption(
+        mediaId: MediaIdModel<*>,
+        mediaHash: MediaItemHashModel,
+        caption: String,
+    ) = lightboxRepository.saveCaption(mediaId, mediaHash, caption)
 }
 
