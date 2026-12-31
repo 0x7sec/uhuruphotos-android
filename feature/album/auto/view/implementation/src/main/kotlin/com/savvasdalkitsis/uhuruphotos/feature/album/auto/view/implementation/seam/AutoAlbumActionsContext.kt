@@ -57,7 +57,7 @@ class AutoAlbumActionsContext @Inject constructor(
             autoAlbumUseCase.getAutoAlbum(albumId).isEmpty()
         },
         galleryDetailsStateFlow = { albumId ->
-            val serverUrl = serverUseCase.getServerUrl()!!
+            val serverUrl = serverUseCase.getActiveServerUrl() ?: serverUseCase.getServerUrl().orEmpty()
             autoAlbumUseCase.observeAutoAlbumWithPeople(albumId)
                 .mapNotNull { (photoEntries, people) ->
                     userUseCase.getRemoteUserOrRefresh()
@@ -67,7 +67,7 @@ class AutoAlbumActionsContext @Inject constructor(
                                 people = people.map { person ->
                                     person.toPerson { "$serverUrl$it" }
                                 }.toImmutableList(),
-                                clusterStates = photoEntries.toClusterStates(user.id),
+                                clusterStates = photoEntries.toClusterStates(user.id, user.favoriteMinRating),
                             )
                         }
                 }
@@ -75,7 +75,10 @@ class AutoAlbumActionsContext @Inject constructor(
         lightboxSequenceDataSource = { AutoAlbumModel(it) },
     )
 
-    private suspend fun List<GetAutoAlbum>.toClusterStates(userId: Int): ImmutableList<ClusterState> =
+    private suspend fun List<GetAutoAlbum>.toClusterStates(
+        userId: Int,
+        favoriteMinRating: Int?,
+    ): ImmutableList<ClusterState> =
         filter { it.photoId != null }
             .groupBy { entry -> dateDisplayer.dateString(entry.timestamp) }
             .map { (date, photos) ->
@@ -84,18 +87,23 @@ class AutoAlbumActionsContext @Inject constructor(
                     unformattedDate = photos.firstOrNull()?.timestamp,
                     displayTitle = date,
                     location = null,
-                    cels = photos.mapNotNull { it.toCel(date, userId) }.toImmutableList(),
+                    cels = photos.mapNotNull { it.toCel(date, userId, favoriteMinRating) }.toImmutableList(),
                 )
             }.toImmutableList()
 
-    private fun GetAutoAlbum.toCel(date: String, userId: Int): CelState? = photoId?.let { id ->
-        val hash = MediaItemHashModel.fromRemoteMediaHash(id, userId)
+    private fun GetAutoAlbum.toCel(
+        date: String,
+        userId: Int,
+        favoriteMinRating: Int?,
+    ): CelState? = photoId?.let { hashValue ->
+        val remoteId = photoRemoteId?.takeIf { it.isNotBlank() } ?: hashValue
+        val hash = MediaItemHashModel.fromRemoteMediaHash(hashValue, userId)
         MediaItemInstanceModel(
-            id = MediaIdModel.RemoteIdModel(id, video == true, hash),
+            id = MediaIdModel.RemoteIdModel(remoteId, video == true, hash),
             mediaHash = hash,
             displayDayDate = date,
             sortableDate = timestamp,
-            isFavourite = isFavorite ?: false,
+            isFavourite = favoriteMinRating != null && (rating ?: 0) >= favoriteMinRating,
         ).toCel()
     }
 }

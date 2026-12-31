@@ -68,32 +68,51 @@ class AutoAlbumActionsContextTest {
         every { create(any(), capture(galleryDetails), any(), any(), any(), any(), any()) } returns mockk()
     }
 
-    private fun details(vararg entries: GetAutoAlbum): GalleryDetailsState {
+    private fun details(
+        vararg entries: GetAutoAlbum,
+        favoriteMinRating: Int? = 4,
+        activeServerUrl: String? = "https://local",
+        serverUrl: String? = "https://server",
+    ): GalleryDetailsState {
         AutoAlbumActionsContext(
             autoAlbumUseCase = mockk {
                 every { observeAutoAlbumWithPeople(albumId) } returns flowOf(entries.toList() to emptyList())
             },
-            serverUseCase = mockk { every { getServerUrl() } returns "https://server" },
+            serverUseCase = mockk {
+                every { getActiveServerUrl() } returns activeServerUrl
+                every { getServerUrl() } returns serverUrl
+            },
             dateDisplayer = mockk { coEvery { dateString(any()) } answers { firstArg<String?>().orEmpty() } },
             galleryActionsContextFactory = galleryActionsContextFactory,
-            userUseCase = mockk { coEvery { getRemoteUserOrRefresh() } returns Ok(mockk { every { id } returns 1 }) },
+            userUseCase = mockk {
+                coEvery { getRemoteUserOrRefresh() } returns Ok(mockk {
+                    every { id } returns 1
+                    every { this@mockk.favoriteMinRating } returns favoriteMinRating
+                })
+            },
             navigator = mockk(),
             toaster = mockk(),
         )
         return runBlocking { galleryDetails.captured(albumId).first() }
     }
 
-    private fun entry(photoId: String?, timestamp: String?) = GetAutoAlbum(
+    private fun entry(
+        photoId: String?,
+        timestamp: String?,
+        photoRemoteId: String? = photoId,
+        rating: Int? = null,
+        isFavorite: Boolean? = null,
+    ) = GetAutoAlbum(
         id = albumId.toString(),
         title = "Trip",
         albumTimestamp = "2026-01-01",
         createdOn = null,
-        isFavorite = null,
+        isFavorite = isFavorite,
         gpsLat = null,
         gpsLon = null,
         photoId = photoId,
-        photoRemoteId = photoId,
-        rating = null,
+        photoRemoteId = photoRemoteId,
+        rating = rating,
         video = false,
         timestamp = timestamp,
     )
@@ -150,5 +169,20 @@ class AutoAlbumActionsContextTest {
 
         assertEquals(Title.Text("Trip"), details.title)
         assertEquals(emptyList<Any>(), details.clusterStates)
+    }
+
+    @Test
+    fun `uses photoRemoteId, photo rating for favourite badge, and handles null serverUrl safely`() {
+        val details = details(
+            entry(photoId = "md5-1", timestamp = "2026-01-01", photoRemoteId = "uuid-1", rating = 5, isFavorite = false),
+            entry(photoId = "md5-2", timestamp = "2026-01-01", photoRemoteId = "uuid-2", rating = 2, isFavorite = true),
+            favoriteMinRating = 4,
+            activeServerUrl = null,
+            serverUrl = null,
+        )
+
+        val cels = details.clusterStates.single().cels
+        assertEquals(listOf("uuid-1", "uuid-2"), cels.map { it.mediaItem.id.value })
+        assertEquals(listOf(true, false), cels.map { it.mediaItem.isFavourite })
     }
 }
