@@ -22,4 +22,6 @@ import com.squareup.moshi.JsonClass
 data class AuthenticationRefreshResponseData(
     @field:Json(name = "access")
     val access: String,
+    @field:Json(name = "refresh")
+    val refresh: String? = null,
 )

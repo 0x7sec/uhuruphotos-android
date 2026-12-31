@@ -104,6 +104,7 @@ class AuthenticationUseCase @Inject constructor(
         when {
             refreshResponse != null -> {
                 async {
+                    refreshResponse.refresh?.let(authenticationRepository::saveRefreshToken)
                     authenticationRepository.saveAccessToken(refreshResponse.access)
                 }
                 AuthenticatedModel
