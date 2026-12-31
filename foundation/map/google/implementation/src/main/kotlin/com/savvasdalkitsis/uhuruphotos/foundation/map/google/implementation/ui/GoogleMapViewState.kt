@@ -69,15 +69,18 @@ internal class GoogleMapViewState(
     @Composable
     override fun Composition(onStoppedMoving: (Viewport) -> Unit) {
         var startedMoving by remember { mutableStateOf(false) }
+        var initialized by remember { mutableStateOf(false) }
         if (cameraPositionState.isMoving) {
             startedMoving = true
         }
-        if (startedMoving && !cameraPositionState.isMoving) {
+        val visibleBounds = cameraPositionState.projection?.visibleRegion?.latLngBounds
+        val initialReady = !initialized && visibleBounds != null && !cameraPositionState.isMoving
+        val stoppedMoving = startedMoving && !cameraPositionState.isMoving
+        if (stoppedMoving || initialReady) {
             startedMoving = false
+            initialized = true
+            bounds = visibleBounds
             with(cameraPositionState) {
-                bounds = projection
-                    ?.visibleRegion
-                    ?.latLngBounds
                 onStoppedMoving(
                     Viewport(
                         position.target.toLatLon,

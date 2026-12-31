@@ -21,14 +21,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.google.android.gms.maps.Projection
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.TileProvider
+import com.google.android.gms.maps.model.VisibleRegion
 import com.google.maps.android.compose.CameraPositionState
 import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.LatLon
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.Viewport
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,6 +98,36 @@ class GoogleMapViewStateTest {
         showHeatMap()
 
         assertEquals(emptyList<TileProvider>(), overlays)
+    }
+
+    @Test
+    fun `initializes bounds and notifies viewport on initial load without camera drag`() {
+        val visibleBounds = LatLngBounds(LatLng(47.0, 10.0), LatLng(54.0, 15.0))
+        val visibleRegion = VisibleRegion(
+            LatLng(47.0, 10.0),
+            LatLng(47.0, 15.0),
+            LatLng(54.0, 10.0),
+            LatLng(54.0, 15.0),
+            visibleBounds,
+        )
+        val projection = mockk<Projection> {
+            every { this@mockk.visibleRegion } returns visibleRegion
+        }
+        val cameraState = mockk<CameraPositionState>(relaxed = true) {
+            every { isMoving } returns false
+            every { this@mockk.projection } returns projection
+            every { position } returns CameraPosition.fromLatLngZoom(LatLng(52.5, 13.4), 11f)
+        }
+        val initialState = GoogleMapViewState(cameraState, berlin, 11f)
+        val reported = mutableListOf<Viewport>()
+
+        composeRule.setContent {
+            initialState.Composition { reported += it }
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(Viewport(berlin, 11f)), reported)
+        assertTrue(initialState.contains(berlin))
     }
 
     private fun showHeatMap() {
