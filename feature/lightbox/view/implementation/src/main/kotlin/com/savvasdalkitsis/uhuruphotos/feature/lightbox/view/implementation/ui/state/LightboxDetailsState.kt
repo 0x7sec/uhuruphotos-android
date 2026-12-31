@@ -60,7 +60,7 @@ data class LightboxDetailsState(
             w to h
         }
 
-    val isEmpty = localPaths.isEmpty() && remotePaths.isEmpty() && size.isNullOrBlank() &&
+    val isEmpty = localPaths.isEmpty() && size.isNullOrBlank() &&
             fStop.isNullOrBlank() &&
             shutterSpeed.isNullOrBlank() &&
             isoSpeed.isNullOrBlank() &&

@@ -43,7 +43,6 @@ import uhuruphotos_android.foundation.icons.api.generated.resources.ic_camera
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_camera_roll
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_file_tree
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_fingerprint
-import uhuruphotos_android.foundation.icons.api.generated.resources.ic_folder_network
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_image_aspect_ratio
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_iso
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_lens
@@ -107,9 +106,6 @@ internal fun LightboxInfoMetadata(
             .Entry(drawable.ic_iso, action)
         mediaItem.details.hash
             ?.Entry(drawable.ic_fingerprint, action)
-        mediaItem.details.remotePaths.forEach {
-            it.Entry(drawable.ic_folder_network, action)
-        }
         mediaItem.details.localPaths.forEach {
             it.Entry(drawable.ic_file_tree, action)
         }
