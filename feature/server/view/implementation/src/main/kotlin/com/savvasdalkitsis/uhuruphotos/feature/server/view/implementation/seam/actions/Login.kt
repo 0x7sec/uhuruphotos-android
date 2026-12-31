@@ -43,7 +43,6 @@ data class Login(
             success = { authStatus ->
                 when (authStatus) {
                     AuthStatusModel.AuthenticatedModel -> {
-                        serverAutoSelector.reselect(credentials)
                         navigator.navigateUp()
                     }
                     else -> {
