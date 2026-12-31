@@ -17,6 +17,7 @@ package com.savvasdalkitsis.uhuruphotos.app.share
 
 import android.app.Application
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +43,7 @@ class ShareUploadManifestTest {
 
         assertTrue("Expected ShareUploadActivity for $action ($mimeType)", match != null)
         assertEquals("Upload to UhuruPhotos", match!!.loadLabel(packageManager).toString())
+        assertEquals(ActivityInfo.LAUNCH_MULTIPLE, match.activityInfo.launchMode)
     }
 
     @Test

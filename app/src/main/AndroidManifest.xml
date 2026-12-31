@@ -48,7 +48,8 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/upload_to_uhuruphotos"
-            android:theme="@style/Theme.UhuruPhotos.ShareSheet">
+            android:launchMode="standard"
+            android:theme="@style/Theme.UhuruPhotos">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
 

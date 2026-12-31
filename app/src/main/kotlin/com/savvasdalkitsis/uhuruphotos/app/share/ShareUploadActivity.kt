@@ -28,7 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import com.savvasdalkitsis.uhuruphotos.app.AppActivity
 import com.savvasdalkitsis.uhuruphotos.app.navigation.CompositionLocalProviders
-import com.savvasdalkitsis.uhuruphotos.foundation.theme.api.ContentTheme
+import com.savvasdalkitsis.uhuruphotos.foundation.theme.api.AppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import org.jetbrains.compose.resources.getPluralString
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.plurals
@@ -53,7 +53,7 @@ class ShareUploadActivity : FragmentActivity() {
             }
             BackHandler { viewModel.cancel() }
             compositionLocalProviders.Provide {
-                ContentTheme {
+                AppTheme {
                     ShareUploadSheet(
                         state = state,
                         onUpload = viewModel::startUpload,

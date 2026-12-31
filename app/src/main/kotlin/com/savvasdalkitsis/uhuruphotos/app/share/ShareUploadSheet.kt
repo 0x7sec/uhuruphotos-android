@@ -15,37 +15,30 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.app.share
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -53,7 +46,6 @@ import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_close
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_cloud_upload
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
-import uhuruphotos_android.foundation.strings.api.generated.resources.cancel
 import uhuruphotos_android.foundation.strings.api.generated.resources.close
 import uhuruphotos_android.foundation.strings.api.generated.resources.no_supported_media_shared
 import uhuruphotos_android.foundation.strings.api.generated.resources.open_uhuruphotos
@@ -74,84 +66,72 @@ internal fun ShareUploadSheet(
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val canDismissOnScrim = state.phase !is ShareUploadPhase.Staging
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
-            .clickable(
-                enabled = canDismissOnScrim,
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Surface(
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { ShareUploadTopBar(onClose = onDismiss) },
+        bottomBar = {
+            ShareUploadBottomBar(
+                phase = state.phase,
+                onUpload = onUpload,
+                onCancel = onDismiss,
+            )
+        },
+    ) { innerPadding ->
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = {},
-                ),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+                .fillMaxSize()
+                .padding(innerPadding),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                ShareUploadHeader(onClose = onDismiss)
-                HorizontalDivider()
-                ShareUploadBody(
-                    state = state,
-                    onUpload = onUpload,
-                    onRemoveItem = onRemoveItem,
-                    onRetry = onRetry,
-                    onOpenApp = onOpenApp,
-                    onDismiss = onDismiss,
-                )
-            }
+            ShareUploadBody(
+                state = state,
+                onRemoveItem = onRemoveItem,
+                onRetry = onRetry,
+                onOpenApp = onOpenApp,
+                onDismiss = onDismiss,
+            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareUploadHeader(onClose: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            painter = painterResource(drawable.ic_cloud_upload),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(28.dp),
+private fun ShareUploadTopBar(onClose: () -> Unit) {
+    Column {
+        TopAppBar(
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(drawable.ic_cloud_upload),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = stringResource(string.upload_to_uhuruphotos),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+            },
+            navigationIcon = {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        painter = painterResource(drawable.ic_close),
+                        contentDescription = stringResource(string.close),
+                    )
+                }
+            },
         )
-        Text(
-            text = stringResource(string.upload_to_uhuruphotos),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onClose) {
-            Icon(
-                painter = painterResource(drawable.ic_close),
-                contentDescription = stringResource(string.close),
-            )
-        }
+        HorizontalDivider()
     }
 }
 
 @Composable
 private fun ShareUploadBody(
     state: ShareUploadScreenState,
-    onUpload: () -> Unit,
     onRemoveItem: (String) -> Unit,
     onRetry: () -> Unit,
     onOpenApp: () -> Unit,
@@ -177,17 +157,12 @@ private fun ShareUploadBody(
             onPrimary = onRetry,
             onDismiss = onDismiss,
         )
-        is ShareUploadPhase.Ready -> ShareUploadReadyBody(
+        is ShareUploadPhase.Ready -> ShareUploadReadyContent(
             avatarState = state.avatarState,
             phase = phase,
             onRemoveItem = onRemoveItem,
-            onUpload = onUpload,
-            onDismiss = onDismiss,
         )
-        is ShareUploadPhase.Staging -> ShareUploadStagingBody(
-            phase = phase,
-            onCancel = onDismiss,
-        )
+        is ShareUploadPhase.Staging -> ShareUploadStagingContent(phase)
         ShareUploadPhase.Error -> ShareUploadMessageBody(
             message = stringResource(string.upload_failed_to_prepare),
             onDismiss = onDismiss,
@@ -198,9 +173,7 @@ private fun ShareUploadBody(
 @Composable
 private fun ShareUploadLoadingBody() {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 28.dp),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator()
@@ -208,33 +181,29 @@ private fun ShareUploadLoadingBody() {
 }
 
 @Composable
-private fun ShareUploadStagingBody(
-    phase: ShareUploadPhase.Staging,
-    onCancel: () -> Unit,
-) {
-    val progress = if (phase.total > 0) {
-        (phase.completed.toFloat() / phase.total.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun ShareUploadStagingContent(phase: ShareUploadPhase.Staging) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        Icon(
+            painter = painterResource(drawable.ic_cloud_upload),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp),
+        )
         Text(
-            text = stringResource(string.preparing_upload, maxOf(phase.completed, 1), maxOf(phase.total, 1)),
-            style = MaterialTheme.typography.bodyMedium,
+            text = stringResource(
+                string.preparing_upload,
+                maxOf(phase.completed, 1),
+                maxOf(phase.total, 1),
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
         )
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp),
-            strokeCap = StrokeCap.Round,
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Spacer(modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onCancel) {
-                Text(text = stringResource(string.cancel))
-            }
-        }
     }
 }
 
@@ -245,26 +214,34 @@ private fun ShareUploadMessageBody(
     onPrimary: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+    ) {
+        Icon(
+            painter = painterResource(drawable.ic_cloud_upload),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp),
+        )
         Text(
             text = message,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(
-                onClick = onDismiss,
-                modifier = Modifier.weight(1f),
-            ) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                 Text(text = stringResource(string.close))
             }
             if (primaryLabel != null) {
-                Button(
-                    onClick = onPrimary,
-                    modifier = Modifier.weight(1f),
-                ) {
+                Button(onClick = onPrimary, modifier = Modifier.weight(1f)) {
                     Text(text = primaryLabel)
                 }
             }
