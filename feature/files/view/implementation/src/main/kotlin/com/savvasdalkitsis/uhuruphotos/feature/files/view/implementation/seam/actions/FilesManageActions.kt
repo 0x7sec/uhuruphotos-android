@@ -49,7 +49,7 @@ data class CreateFolder(val name: String) : FilesAction() {
         if (state.userRoot.isEmpty() || name.isBlank()) return@flow
         emit(FilesMutation.SetBusy(true))
         filesUseCase.createFolder(state.userRoot, state.currentPath, name.trim())
-            .onSuccess { reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder) }
+            .onSuccess { reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, searchSequence.incrementAndGet()) }
             .onFailure { toaster.show(string.file_operation_failed) }
         emit(FilesMutation.SetBusy(false))
     }
@@ -73,7 +73,7 @@ data class ConfirmRename(val item: FileItemState, val newName: String) : FilesAc
         if (state.userRoot.isEmpty() || newName.isBlank()) return@flow
         emit(FilesMutation.SetBusy(true))
         filesUseCase.rename(state.userRoot, FilesStateMapper.toDomain(item), newName.trim())
-            .onSuccess { reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder) }
+            .onSuccess { reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, searchSequence.incrementAndGet()) }
             .onFailure { toaster.show(string.file_operation_failed) }
         emit(FilesMutation.SetBusy(false))
     }
@@ -91,7 +91,7 @@ data class ConfirmDelete(val item: FileItemState) : FilesAction() {
         if (state.userRoot.isEmpty()) return@flow
         emit(FilesMutation.SetBusy(true))
         filesUseCase.delete(state.userRoot, FilesStateMapper.toDomain(item))
-            .onSuccess { reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder) }
+            .onSuccess { reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, searchSequence.incrementAndGet()) }
             .onFailure { toaster.show(string.file_operation_failed) }
         emit(FilesMutation.SetBusy(false))
     }

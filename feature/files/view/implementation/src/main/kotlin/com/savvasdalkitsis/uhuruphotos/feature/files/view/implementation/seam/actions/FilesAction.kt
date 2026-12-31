@@ -42,13 +42,16 @@ sealed class FilesAction : Action<FilesState, FilesActionsContext>
 @OptIn(ExperimentalCoroutinesApi::class)
 data object Load : FilesAction() {
     override fun FilesActionsContext.handle(state: FilesState): Flow<Mutation<FilesState>> = merge<Mutation<FilesState>>(
-        flow { loadInitialInto(this, state) },
+        flow {
+            val seq = searchSequence.incrementAndGet()
+            loadInitialInto(this, state, seq)
+        },
         filesUseCase.observeActiveUploads().map { tasks ->
             FilesMutation.SetActiveUploads(FilesStateMapper.toUploadStates(tasks))
         },
         filesUseCase.observeUploadsCompleted().transformLatest {
             if (activeUserRoot.isNotEmpty() && !activeSearching) {
-                reloadDirectoryInto(this, activeUserRoot, activePath, activeSortOrder)
+                reloadDirectoryInto(this, activeUserRoot, activePath, activeSortOrder, searchSequence.incrementAndGet())
             }
         },
     )
@@ -58,12 +61,12 @@ data object Refresh : FilesAction() {
     override fun FilesActionsContext.handle(state: FilesState): Flow<Mutation<FilesState>> = flow {
         emit(FilesMutation.SetRefreshing(true))
         if (state.userRoot.isEmpty() || state.availability != FilesAvailabilityState.AVAILABLE) {
-            loadInitialInto(this, state)
+            loadInitialInto(this, state, searchSequence.incrementAndGet())
         } else if (state.searchActive && state.searchQuery.isNotBlank()) {
             val seq = searchSequence.incrementAndGet()
             performSearchInto(this, state.userRoot, state.searchQuery.trim(), state.sortOrder, seq)
         } else {
-            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder)
+            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, searchSequence.incrementAndGet())
         }
     }
 }
@@ -71,29 +74,29 @@ data object Refresh : FilesAction() {
 data class OpenFolder(val relativePath: String) : FilesAction() {
     override fun FilesActionsContext.handle(state: FilesState): Flow<Mutation<FilesState>> = flow {
         if (state.userRoot.isEmpty()) return@flow
-        searchSequence.incrementAndGet()
         lastSearchedQuery = ""
         emit(FilesMutation.SetSearchMode(false))
         emit(FilesMutation.SetLoading(true))
-        reloadDirectoryInto(this, state.userRoot, relativePath, state.sortOrder)
+        reloadDirectoryInto(this, state.userRoot, relativePath, state.sortOrder, searchSequence.incrementAndGet())
     }
 }
 
 data object NavigateUp : FilesAction() {
     override fun FilesActionsContext.handle(state: FilesState): Flow<Mutation<FilesState>> = flow {
         if (state.searchActive) {
-            searchSequence.incrementAndGet()
             lastSearchedQuery = ""
             emit(FilesMutation.SetSearchMode(false))
             if (state.userRoot.isNotEmpty()) {
-                reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder)
+                reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, searchSequence.incrementAndGet())
+            } else {
+                searchSequence.incrementAndGet()
             }
             return@flow
         }
         val parent = parentPath(state.currentPath)
         if (state.userRoot.isNotEmpty() && parent != state.currentPath) {
             emit(FilesMutation.SetLoading(true))
-            reloadDirectoryInto(this, state.userRoot, parent, state.sortOrder)
+            reloadDirectoryInto(this, state.userRoot, parent, state.sortOrder, searchSequence.incrementAndGet())
         }
     }
 }
@@ -105,7 +108,7 @@ data class ToggleSearch(val active: Boolean) : FilesAction() {
         activeSearching = active
         emit(FilesMutation.SetSearchMode(active))
         if (!active && state.userRoot.isNotEmpty()) {
-            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder)
+            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, searchSequence.incrementAndGet())
         }
     }
 }
@@ -119,7 +122,7 @@ data class UpdateSearchQuery(val query: String) : FilesAction() {
         if (trimmed.isEmpty()) {
             val seq = searchSequence.incrementAndGet()
             lastSearchedQuery = ""
-            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, expectedSearchSeq = seq)
+            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, seq, searchActive = true)
         } else if (trimmed != lastSearchedQuery) {
             val seq = searchSequence.incrementAndGet()
             lastSearchedQuery = trimmed
@@ -151,17 +154,19 @@ data object OpenServerSetup : FilesAction() {
 internal suspend fun FilesActionsContext.loadInitialInto(
     collector: FlowCollector<Mutation<FilesState>>,
     state: FilesState,
+    seq: Long,
 ) {
-    if (state.searchActive) {
-        searchSequence.incrementAndGet()
+    if (state.searchActive && seq == searchSequence.get()) {
         lastSearchedQuery = ""
         activeSearching = false
         collector.emit(FilesMutation.SetSearchMode(false))
     }
     when (val status = filesUseCase.checkStatus()) {
         is FilesStatusModel.Available -> {
-            collector.emit(FilesMutation.SetAvailability(FilesAvailabilityState.AVAILABLE, status.userRoot))
-            reloadDirectoryInto(collector, status.userRoot, state.currentPath, state.sortOrder)
+            if (seq == searchSequence.get()) {
+                collector.emit(FilesMutation.SetAvailability(FilesAvailabilityState.AVAILABLE, status.userRoot))
+                reloadDirectoryInto(collector, status.userRoot, state.currentPath, state.sortOrder, seq)
+            }
         }
         FilesStatusModel.Unavailable -> collector.emit(FilesMutation.SetAvailability(FilesAvailabilityState.UNAVAILABLE))
         FilesStatusModel.Unauthenticated -> collector.emit(FilesMutation.SetAvailability(FilesAvailabilityState.UNAUTHENTICATED))
@@ -174,13 +179,14 @@ internal suspend fun FilesActionsContext.reloadDirectoryInto(
     userRoot: String,
     relativePath: String,
     sortOrder: FileSortOrder,
-    expectedSearchSeq: Long? = null,
+    expectedSearchSeq: Long,
+    searchActive: Boolean = false,
 ) {
-    activeUserRoot = userRoot
-    activePath = relativePath
-    activeSortOrder = sortOrder
-    if (expectedSearchSeq == null) {
-        activeSearching = false
+    if (expectedSearchSeq == searchSequence.get()) {
+        activeUserRoot = userRoot
+        activePath = relativePath
+        activeSortOrder = sortOrder
+        activeSearching = searchActive
     }
     filesUseCase.listDirectory(userRoot, relativePath)
         .onSuccess { dir ->
@@ -206,8 +212,8 @@ internal suspend fun FilesActionsContext.reloadDirectoryInto(
         }
 }
 
-private fun FilesActionsContext.shouldEmitDirectory(expectedSearchSeq: Long?): Boolean =
-    expectedSearchSeq == null || (activeSearching && searchSequence.get() == expectedSearchSeq)
+private fun FilesActionsContext.shouldEmitDirectory(expectedSearchSeq: Long): Boolean =
+    searchSequence.get() == expectedSearchSeq
 
 internal suspend fun FilesActionsContext.performSearchInto(
     collector: FlowCollector<Mutation<FilesState>>,

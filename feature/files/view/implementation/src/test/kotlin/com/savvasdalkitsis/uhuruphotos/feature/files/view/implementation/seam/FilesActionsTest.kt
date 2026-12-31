@@ -264,6 +264,32 @@ class FilesActionsTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
+    fun `slow initial directory load does not overwrite newer search results`() = runTest {
+        val slowDirectory = CompletableDeferred<com.github.michaelbull.result.Result<FilesDirectoryModel, Throwable>>()
+        coEvery { filesUseCase.checkStatus() } returns FilesStatusModel.Available("alice", "/files/", "/files/u/alice/")
+        coEvery { filesUseCase.listDirectory("/files/u/alice/", "") } coAnswers { slowDirectory.await() }
+        coEvery { filesUseCase.search("/files/u/alice/", "note") } returns Ok(listOf(fileEntry))
+
+        val loadJob = async { with(Load) { actionsContext.handle(FilesState()) }.toList() }
+        runCurrent()
+        val searching = FilesState(
+            availability = FilesAvailabilityState.AVAILABLE,
+            userRoot = "/files/u/alice/",
+            searchActive = true,
+        )
+        val searched = with(UpdateSearchQuery("note")) { actionsContext.handle(searching) }.toList()
+            .fold(searching) { state, mutation -> mutation.reduce(state) }
+        slowDirectory.complete(Ok(rootDir))
+
+        val finalState = loadJob.await().fold(searched) { state, mutation -> mutation.reduce(state) }
+
+        assertEquals(listOf("notes.txt"), finalState.entries.map { it.name })
+        assertTrue(finalState.searchActive)
+        assertEquals("note", finalState.searchQuery)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
     fun `stale search response is ignored after a newer query completes`() = runTest {
         val slowFirst = CompletableDeferred<com.github.michaelbull.result.Result<List<FileEntryModel>, Throwable>>()
         coEvery { filesUseCase.search("/files/u/alice/", "ol") } coAnswers { slowFirst.await() }
