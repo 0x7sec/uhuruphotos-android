@@ -98,6 +98,15 @@ class UploadsUseCaseTest {
     ).observeUploadsInFlight()
 
     @Test
+    fun `sorts a large batch with multiple processing items`() = runTest {
+        val jobs = uploads(emptySet(), processing = (1L..32L).map(::processing).toTypedArray())
+            .first().jobs
+
+        assertEquals((1L..32L).toList(), jobs.map { it.localItemId })
+        assertEquals(List(32) { ProcessingStatus }, jobs.map { it.status })
+    }
+
+    @Test
     fun `lists an item uploaded again after it failed processing once as queued`() = runTest {
         val jobs = uploads(setOf(1, 2), processing(1, error = "boom"), processing(3)).first().jobs
 

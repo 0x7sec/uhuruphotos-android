@@ -66,16 +66,14 @@ class UploadsUseCase @Inject constructor(
                     )
                 }
         }.map { jobs ->
-            Uploads(jobs.distinctBy { it.localItemId }.sortedWith { a, b ->
-                when {
-                    a.status is Processing -> -1
-                    b.status is Processing -> 1
-                    a.status is Uploading -> -1
-                    b.status is Uploading -> 1
-                    else -> 0
-                }
-            })
+            Uploads(jobs.distinctBy { it.localItemId }.sortedBy { it.status.priority })
         }
+
+    private val UploadStatus.priority get() = when (this) {
+        Processing -> 0
+        is Uploading -> 1
+        else -> 2
+    }
 
     private suspend fun localUploadJobs(
         uploading: Set<Long>,
