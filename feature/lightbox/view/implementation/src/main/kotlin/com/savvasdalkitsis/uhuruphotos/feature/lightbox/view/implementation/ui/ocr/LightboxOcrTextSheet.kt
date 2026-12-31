@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.CopyOcrText
@@ -68,6 +71,8 @@ import uhuruphotos_android.foundation.strings.api.generated.resources.send_email
 import uhuruphotos_android.foundation.strings.api.generated.resources.share
 import uhuruphotos_android.foundation.strings.api.generated.resources.text_in_photo
 import uhuruphotos_android.foundation.strings.api.generated.resources.use_as_caption
+
+internal const val OCR_ENTITY_CHIP_ROW_TAG = "ocr_entity_chip_row"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,19 +116,29 @@ internal fun LightboxOcrTextSheetContent(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
             .padding(bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        OcrSheetHeader(onCopyAll = onCopyAll, onShare = onShare)
+        OcrSheetHeader(
+            onCopyAll = onCopyAll,
+            onShare = onShare,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
         if (entities.isNotEmpty()) {
             OcrEntityChipRow(entities = entities, onOpenEntity = onOpenEntity)
         }
-        OcrSelectableTextCard(fullText = fullText)
+        OcrSelectableTextCard(
+            fullText = fullText,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(horizontal = 20.dp),
+        )
         if (canSaveCaption) {
             OutlinedButton(
                 onClick = onUseAsCaption,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Text(text = stringResource(string.use_as_caption))
@@ -136,9 +151,10 @@ internal fun LightboxOcrTextSheetContent(
 private fun OcrSheetHeader(
     onCopyAll: () -> Unit,
     onShare: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -173,41 +189,70 @@ private fun OcrSheetHeader(
 }
 
 @Composable
-private fun OcrEntityChipRow(
+internal fun OcrEntityChipRow(
     entities: List<OcrEntity>,
     onOpenEntity: (String) -> Unit,
 ) {
     LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(OCR_ENTITY_CHIP_ROW_TAG),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 2.dp),
     ) {
         items(entities, key = { it.actionUri }) { entity ->
-            val prefix = when (entity.type) {
-                OcrEntityType.URL -> stringResource(string.open_link)
-                OcrEntityType.EMAIL -> stringResource(string.send_email)
-                OcrEntityType.PHONE -> stringResource(string.call_number)
-            }
-            AssistChip(
-                onClick = { onOpenEntity(entity.actionUri) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(drawable.ic_open_in_new),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-                label = { Text(text = "$prefix: ${entity.displayLabel}") },
-            )
+            OcrEntityChip(entity = entity, onOpenEntity = onOpenEntity)
         }
     }
 }
 
 @Composable
-private fun OcrSelectableTextCard(fullText: String) {
+private fun OcrEntityChip(
+    entity: OcrEntity,
+    onOpenEntity: (String) -> Unit,
+) {
+    val prefix = when (entity.type) {
+        OcrEntityType.URL -> stringResource(string.open_link)
+        OcrEntityType.EMAIL -> stringResource(string.send_email)
+        OcrEntityType.PHONE -> stringResource(string.call_number)
+    }
+    val singleLineLabel = entity.displayLabel
+        .replace('\r', ' ')
+        .replace('\n', ' ')
+        .trim()
+    AssistChip(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .widthIn(max = 260.dp),
+        onClick = { onOpenEntity(entity.actionUri) },
+        leadingIcon = {
+            Icon(
+                painter = painterResource(drawable.ic_open_in_new),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+        },
+        label = {
+            Text(
+                text = "$prefix: $singleLineLabel",
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
+}
+
+@Composable
+private fun OcrSelectableTextCard(
+    fullText: String,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         tonalElevation = 1.dp,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 96.dp, max = 360.dp),
     ) {

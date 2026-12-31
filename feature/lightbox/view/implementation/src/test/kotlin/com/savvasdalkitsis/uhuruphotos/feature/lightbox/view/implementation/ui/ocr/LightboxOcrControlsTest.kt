@@ -25,10 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.CopyOcrText
@@ -164,7 +170,9 @@ class LightboxOcrControlsTest {
         }
 
         composeRule.onNodeWithText("Text in photo").assertIsDisplayed()
-        composeRule.onNodeWithText("Open link: librephotos.com").performClick()
+        val linkChip = composeRule.onNodeWithText("Open link: librephotos.com")
+        assertTrue(linkChip.getUnclippedBoundsInRoot().height <= 48.dp)
+        linkChip.performClick()
         composeRule.onNodeWithText("Email: hi@example.com").performClick()
         composeRule.onNodeWithText("Copy all").performClick()
         composeRule.onNodeWithContentDescription("Share").performClick()
@@ -174,6 +182,38 @@ class LightboxOcrControlsTest {
         assertTrue(copied)
         assertTrue(shared)
         assertTrue(usedCaption)
+    }
+
+    @Test
+    fun `entity chip row stays single line compact height and scrolls horizontally`() {
+        val opened = mutableListOf<String>()
+        val entities = listOf(
+            OcrEntity(OcrEntityType.URL, "librephotos.com/docs", "https://librephotos.com/docs"),
+            OcrEntity(OcrEntityType.EMAIL, "support@example.org", "mailto:support@example.org"),
+            OcrEntity(OcrEntityType.PHONE, "200\n76\n74\n150", "tel:2007674150"),
+            OcrEntity(OcrEntityType.PHONE, "+92 300 1234567", "tel:+923001234567"),
+        )
+
+        render {
+            OcrEntityChipRow(
+                entities = entities,
+                onOpenEntity = opened::add,
+            )
+        }
+
+        val rowBounds = composeRule.onNodeWithTag(OCR_ENTITY_CHIP_ROW_TAG).getUnclippedBoundsInRoot()
+        assertTrue(rowBounds.height <= 56.dp)
+
+        composeRule.onNodeWithTag(OCR_ENTITY_CHIP_ROW_TAG)
+            .performScrollToNode(hasText("Call: 200 76 74 150"))
+        val sanitizedChip = composeRule.onNodeWithText("Call: 200 76 74 150")
+        assertTrue(sanitizedChip.getUnclippedBoundsInRoot().height <= 48.dp)
+
+        composeRule.onNodeWithTag(OCR_ENTITY_CHIP_ROW_TAG)
+            .performScrollToNode(hasText("Call: +92 300 1234567"))
+        composeRule.onNodeWithText("Call: +92 300 1234567").performClick()
+
+        assertEquals(listOf("tel:+923001234567"), opened)
     }
 
     @Test

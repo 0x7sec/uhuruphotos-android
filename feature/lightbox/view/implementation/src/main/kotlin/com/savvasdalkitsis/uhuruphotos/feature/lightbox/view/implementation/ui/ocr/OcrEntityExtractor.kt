@@ -32,12 +32,15 @@ data class OcrEntity(
 object OcrEntityExtractor {
 
     private const val MAX_ENTITIES = 6
+    private const val MAX_PHONE_SPACES = 3
 
     private val emailRegex = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
     private val urlRegex = Regex("""(?:https?://|www\.)[^\s<>()]+""", RegexOption.IGNORE_CASE)
-    private val phoneRegex = Regex("""(?<!\w)(?:\+?\d[\d\s\-()]{6,}\d)(?!\w)""")
+    private val phoneRegex =
+        Regex("""(?<![\w/])(?:\+\d|\(\d{2,5}\)[ \t\-]?\d|\d)[\d \t\-()]{2,20}\d(?![\w/])""")
     private val isoDateRegex = Regex("""^\d{4}[-/]\d{2}[-/]\d{2}$""")
     private val dmyDateRegex = Regex("""^\d{2}[-/]\d{2}[-/]\d{4}$""")
+    private val whitespaceRegex = Regex("""[ \t]+""")
     private val trailingPunctuation = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
 
     fun extract(text: String): List<OcrEntity> {
@@ -67,13 +70,28 @@ object OcrEntityExtractor {
 
     private fun extractPhones(text: String): List<OcrEntity> =
         phoneRegex.findAll(text).mapNotNull { match ->
-            val raw = match.value.trim()
-            if (isoDateRegex.matches(raw) || dmyDateRegex.matches(raw)) return@mapNotNull null
+            val raw = whitespaceRegex.replace(match.value.trim(), " ")
+            if (!isPlausiblePhone(raw)) return@mapNotNull null
             val digits = raw.filter(Char::isDigit)
-            if (digits.length !in 7..15) return@mapNotNull null
             val normalized = if (raw.startsWith("+")) "+$digits" else digits
             OcrEntity(OcrEntityType.PHONE, raw, "tel:$normalized")
         }.toList()
+
+    private fun isPlausiblePhone(raw: String): Boolean {
+        if (isoDateRegex.matches(raw) || dmyDateRegex.matches(raw)) return false
+        val digits = raw.filter(Char::isDigit)
+        if (digits.length !in 7..15) return false
+        val spaceCount = raw.count { it == ' ' }
+        if (spaceCount > MAX_PHONE_SPACES) return false
+        return !isSpaceSeparatedScoreTable(raw, spaceCount)
+    }
+
+    private fun isSpaceSeparatedScoreTable(raw: String, spaceCount: Int): Boolean {
+        if (spaceCount == 0) return false
+        if (raw.startsWith("+") || '-' in raw || '(' in raw) return false
+        val groups = raw.split(' ')
+        return groups.size > 3 || groups.all { it.length <= 3 }
+    }
 
     private fun addIfUnique(
         entity: OcrEntity,

@@ -49,4 +49,40 @@ class OcrEntityExtractorTest {
         assertEquals(1, repeated.size)
         assertTrue(OcrEntityExtractor.extract("Just plain caption text 123").isEmpty())
     }
+
+    @Test
+    fun `does not treat multiline exam scores or space separated table numbers as phone numbers`() {
+        val marksTable = """
+            200
+            76
+            74
+            150
+            200
+            65
+            11
+            74
+            10
+            160
+            200 57 19 68 12 156
+            200 76 150
+            100 50 100 50
+            12-05-2026
+            123456789012345678
+        """.trimIndent()
+
+        assertTrue(OcrEntityExtractor.extract(marksTable).isEmpty())
+    }
+
+    @Test
+    fun `keeps valid space separated phone numbers`() {
+        val entities = OcrEntityExtractor.extract("Mobile 0300 1234567 or office (042) 111 2222")
+
+        assertEquals(
+            listOf(
+                OcrEntity(OcrEntityType.PHONE, "0300 1234567", "tel:03001234567"),
+                OcrEntity(OcrEntityType.PHONE, "(042) 111 2222", "tel:0421112222"),
+            ),
+            entities,
+        )
+    }
 }
