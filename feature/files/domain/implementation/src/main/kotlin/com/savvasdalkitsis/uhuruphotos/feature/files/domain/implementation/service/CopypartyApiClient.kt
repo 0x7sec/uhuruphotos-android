@@ -95,9 +95,11 @@ class CopypartyApiClient @Inject constructor(
     }
 
     fun search(userRoot: String, query: String): List<FileEntryModel> {
+        val dslQuery = CopypartyPathEncoder.buildSearchQuery(query)
+        if (dslQuery.isEmpty()) return emptyList()
         val baseUrl = requireBaseUrl()
         val encodedRoot = CopypartyPathEncoder.encodeFullPath(userRoot, "", trailingSlash = true)
-        val body = mapAdapter.toJson(mapOf("q" to query, "n" to 100)).toRequestBody(TEXT_PLAIN)
+        val body = mapAdapter.toJson(mapOf("q" to dslQuery, "n" to 100)).toRequestBody(TEXT_PLAIN)
         val request = Request.Builder().url("$baseUrl$encodedRoot?srch").post(body).build()
         val parsed = okHttpClient.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
@@ -106,7 +108,7 @@ class CopypartyApiClient @Inject constructor(
         }
         val rootPrefix = "/" + userRoot.trim('/') + "/"
         return parsed.hits.mapNotNull { hit ->
-            val cleanFull = CopypartyPathEncoder.decodeHrefName(hit.path)
+            val cleanFull = "/" + CopypartyPathEncoder.decodeHrefName(hit.path).trimStart('/')
             val relative = cleanFull.removePrefix(rootPrefix).trim('/')
             val name = relative.substringAfterLast('/')
             if (name.isEmpty()) return@mapNotNull null

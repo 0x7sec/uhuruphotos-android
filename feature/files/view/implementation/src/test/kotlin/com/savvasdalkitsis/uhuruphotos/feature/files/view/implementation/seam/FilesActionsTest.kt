@@ -79,33 +79,18 @@ class FilesActionsTest {
     private lateinit var actionsContext: FilesActionsContext
 
     private val folderEntry = FileEntryModel(
-        name = "Docs",
-        relativePath = "Docs",
-        downloadPath = "/files/u/alice/Docs/",
-        thumbnailUrl = null,
-        isDirectory = true,
-        sizeBytes = 0L,
-        modifiedEpochSeconds = 1_700_000_000L,
-        extension = "",
-        itemCount = 3,
+        name = "Docs", relativePath = "Docs", downloadPath = "/files/u/alice/Docs/",
+        thumbnailUrl = null, isDirectory = true, sizeBytes = 0L,
+        modifiedEpochSeconds = 1_700_000_000L, extension = "", itemCount = 3,
     )
     private val fileEntry = FileEntryModel(
-        name = "notes.txt",
-        relativePath = "notes.txt",
-        downloadPath = "/files/u/alice/notes.txt",
-        thumbnailUrl = null,
-        isDirectory = false,
-        sizeBytes = 2048L,
-        modifiedEpochSeconds = 1_700_050_000L,
-        extension = "txt",
+        name = "notes.txt", relativePath = "notes.txt", downloadPath = "/files/u/alice/notes.txt",
+        thumbnailUrl = null, isDirectory = false, sizeBytes = 2048L,
+        modifiedEpochSeconds = 1_700_050_000L, extension = "txt",
     )
     private val rootDir = FilesDirectoryModel(
-        relativePath = "",
-        entries = listOf(fileEntry, folderEntry),
-        storageSummary = "10 GB free",
-        canWrite = true,
-        canMove = true,
-        canDelete = true,
+        relativePath = "", entries = listOf(fileEntry, folderEntry), storageSummary = "10 GB free",
+        canWrite = true, canMove = true, canDelete = true,
     )
 
     @Before
@@ -257,19 +242,22 @@ class FilesActionsTest {
     }
 
     @Test
-    fun `UpdateSearchQuery preserves trailing space when search results arrive`() = runTest {
+    fun `UpdateSearchQuery preserves trailing space and still searches after clearing query`() = runTest {
+        coEvery { filesUseCase.listDirectory("/files/u/alice/", "") } returns Ok(rootDir)
         coEvery { filesUseCase.search("/files/u/alice/", "note") } returns Ok(listOf(fileEntry))
-        val searching = FilesState(
-            availability = FilesAvailabilityState.AVAILABLE,
-            userRoot = "/files/u/alice/",
-            searchActive = true,
-        )
-        actionsContext.activeSearching = true
+        coEvery { filesUseCase.search("/files/u/alice/", "doc") } returns Ok(listOf(folderEntry))
+        val base = FilesState(availability = FilesAvailabilityState.AVAILABLE, userRoot = "/files/u/alice/")
 
-        val updated = reduce(searching, UpdateSearchQuery("note "))
+        val opened = reduce(base, ToggleSearch(true))
+        val first = reduce(opened, UpdateSearchQuery("note "))
+        assertEquals("note ", first.searchQuery)
+        assertEquals(listOf("notes.txt"), first.entries.map { it.name })
 
-        assertEquals("note ", updated.searchQuery)
-        assertEquals(listOf("notes.txt"), updated.entries.map { it.name })
+        val cleared = reduce(first, UpdateSearchQuery(""))
+        assertTrue(cleared.searchActive)
+        val second = reduce(cleared, UpdateSearchQuery("doc"))
+        assertEquals(listOf("Docs"), second.entries.map { it.name })
+        assertFalse(second.isRefreshing)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

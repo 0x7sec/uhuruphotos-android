@@ -26,6 +26,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -119,5 +120,29 @@ class CopypartyApiClientTest {
         assertEquals("pdf-bytes", dest.readText())
         assertTrue(recorded.any { it.first == "MOVE" && it.third == "/files/u/mukhlasg7/renamed.pdf" })
         assertTrue(recorded.any { it.first == "DELETE" && it.second == "/files/u/mukhlasg7/Docs/" })
+    }
+
+    @Test
+    fun `search sends Copyparty like DSL and normalizes unprefixed hit paths`() {
+        var sentBody = ""
+        val api = clientWith { req ->
+            val buf = Buffer()
+            req.body?.writeTo(buf)
+            sentBody = buf.readUtf8()
+            200 to """
+                {"hits":[{"rp":"files/u/mukhlasg7/Docs/Abo%20Jaan.mp3?k=Y6jG","sz":1024,"ts":1700000200,"ext":"mp3"}]}
+            """.trimIndent()
+        }
+
+        val hits = api.search("/files/u/mukhlasg7", "Abo Jaan")
+
+        assertTrue(
+            "Expected Copyparty DSL in body, got: $sentBody",
+            sentBody.contains("""(name like \"*Abo*\" or path like \"*Abo*\") and (name like \"*Jaan*\" or path like \"*Jaan*\")"""),
+        )
+        assertEquals(1, hits.size)
+        assertEquals("Abo Jaan.mp3", hits.first().name)
+        assertEquals("Docs/Abo Jaan.mp3", hits.first().relativePath)
+        assertEquals("/files/u/mukhlasg7/Docs/Abo%20Jaan.mp3", hits.first().downloadPath)
     }
 }

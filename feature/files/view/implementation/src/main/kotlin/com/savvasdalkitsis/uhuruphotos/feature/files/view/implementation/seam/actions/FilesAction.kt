@@ -114,12 +114,13 @@ data class UpdateSearchQuery(val query: String) : FilesAction() {
     override fun FilesActionsContext.handle(state: FilesState): Flow<Mutation<FilesState>> = flow {
         emit(FilesMutation.SetSearchQuery(query))
         if (state.userRoot.isEmpty()) return@flow
+        activeSearching = true
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
-            searchSequence.incrementAndGet()
+            val seq = searchSequence.incrementAndGet()
             lastSearchedQuery = ""
-            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder)
-        } else if (trimmed.length >= 2 && trimmed != lastSearchedQuery) {
+            reloadDirectoryInto(this, state.userRoot, state.currentPath, state.sortOrder, expectedSearchSeq = seq)
+        } else if (trimmed != lastSearchedQuery) {
             val seq = searchSequence.incrementAndGet()
             lastSearchedQuery = trimmed
             emit(FilesMutation.SetRefreshing(true))
@@ -167,30 +168,40 @@ internal suspend fun FilesActionsContext.reloadDirectoryInto(
     userRoot: String,
     relativePath: String,
     sortOrder: FileSortOrder,
+    expectedSearchSeq: Long? = null,
 ) {
     activeUserRoot = userRoot
     activePath = relativePath
     activeSortOrder = sortOrder
-    activeSearching = false
+    if (expectedSearchSeq == null) {
+        activeSearching = false
+    }
     filesUseCase.listDirectory(userRoot, relativePath)
         .onSuccess { dir ->
-            collector.emit(
-                FilesMutation.ShowDirectory(
-                    currentPath = dir.relativePath,
-                    entries = FilesStateMapper.toItemStates(dir.entries, sortOrder),
-                    storageSummary = dir.storageSummary,
-                    canWrite = dir.canWrite,
-                    canMove = dir.canMove,
-                    canDelete = dir.canDelete,
+            if (shouldEmitDirectory(expectedSearchSeq)) {
+                collector.emit(
+                    FilesMutation.ShowDirectory(
+                        currentPath = dir.relativePath,
+                        entries = FilesStateMapper.toItemStates(dir.entries, sortOrder),
+                        storageSummary = dir.storageSummary,
+                        canWrite = dir.canWrite,
+                        canMove = dir.canMove,
+                        canDelete = dir.canDelete,
+                    )
                 )
-            )
+            }
         }
         .onFailure {
-            collector.emit(FilesMutation.SetLoading(false))
-            collector.emit(FilesMutation.SetRefreshing(false))
-            toaster.show(string.file_operation_failed)
+            if (shouldEmitDirectory(expectedSearchSeq)) {
+                collector.emit(FilesMutation.SetLoading(false))
+                collector.emit(FilesMutation.SetRefreshing(false))
+                toaster.show(string.file_operation_failed)
+            }
         }
 }
+
+private fun FilesActionsContext.shouldEmitDirectory(expectedSearchSeq: Long?): Boolean =
+    expectedSearchSeq == null || (activeSearching && searchSequence.get() == expectedSearchSeq)
 
 internal suspend fun FilesActionsContext.performSearchInto(
     collector: FlowCollector<Mutation<FilesState>>,

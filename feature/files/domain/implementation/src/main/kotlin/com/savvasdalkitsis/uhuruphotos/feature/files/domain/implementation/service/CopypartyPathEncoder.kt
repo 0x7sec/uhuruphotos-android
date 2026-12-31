@@ -71,6 +71,15 @@ internal object CopypartyPathEncoder {
     fun stripHtml(raw: String?): String? =
         raw?.replace(HTML_TAG_REGEX, "")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
 
+    fun buildSearchQuery(rawQuery: String): String =
+        rawQuery.trim()
+            .split(Regex("\\s+"))
+            .map { it.replace("\"", "").replace("*", "").trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" and ") { token ->
+                """(name like "*$token*" or path like "*$token*")"""
+            }
+
     fun supportsThumbnail(extension: String): Boolean =
         extension.lowercase() in THUMBNAIL_EXTENSIONS
 
