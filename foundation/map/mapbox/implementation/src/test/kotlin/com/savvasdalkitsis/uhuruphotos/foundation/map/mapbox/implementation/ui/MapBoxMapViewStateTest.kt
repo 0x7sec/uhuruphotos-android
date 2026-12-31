@@ -30,6 +30,8 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -67,6 +69,7 @@ class MapBoxMapViewStateTest {
         mockkStatic(EXTENSIONS)
         every { mapView.addMarker(any()) } returns { markersRemoved++ }
         every { mapView.showHeatMap(any()) } returns Unit
+        every { mapView.clearHeatMap() } returns Unit
     }
 
     @After
@@ -114,7 +117,7 @@ class MapBoxMapViewStateTest {
 
         recomposeTwice()
 
-        verify(exactly = 1) { mapView.showHeatMap(points) }
+        verify(exactly = 1) { mapView.showHeatMap(points.toList()) }
     }
 
     @Test
@@ -124,7 +127,7 @@ class MapBoxMapViewStateTest {
         state.mapView = mapView
         composeRule.waitForIdle()
 
-        verify(exactly = 1) { mapView.showHeatMap(points) }
+        verify(exactly = 1) { mapView.showHeatMap(points.toList()) }
     }
 
     @Test
@@ -133,6 +136,20 @@ class MapBoxMapViewStateTest {
         showOnMap { state.HeatMap(points, emptySet()) }
 
         verify(exactly = 0) { mapView.showHeatMap(any()) }
+    }
+
+    @Test
+    fun `preserves duplicate points and clears heat map when visible points become empty`() {
+        var visible by mutableStateOf(listOf(berlin, berlin))
+        state.mapView = mapView
+        showOnMap { state.HeatMap(listOf(berlin, berlin), visible) }
+
+        verify(exactly = 1) { mapView.showHeatMap(listOf(berlin, berlin)) }
+
+        visible = emptyList()
+        composeRule.waitForIdle()
+
+        verify(exactly = 1) { mapView.clearHeatMap() }
     }
 
     @Test

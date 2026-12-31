@@ -43,7 +43,7 @@ internal fun MapView.addMarker(marker: LatLon): () -> Unit {
     return { annotations.removeAnnotationManager(circles) }
 }
 
-internal fun MapView.showHeatMap(points: Set<LatLon>) {
+internal fun MapView.showHeatMap(points: Collection<LatLon>) {
     mapboxMap.getStyle {
         with(it) {
             removeStyleLayer("heatMap")
@@ -67,10 +67,23 @@ internal fun MapView.showHeatMap(points: Set<LatLon>) {
     }
 }
 
+internal fun MapView.clearHeatMap() {
+    mapboxMap.getStyle {
+        with(it) {
+            removeStyleLayer("heatMap")
+            removeStyleLayer("heatMapCircles")
+            removeStyleSource("heatMapPoints")
+        }
+    }
+}
+
 
 internal fun MapView.bindTo(mapViewState: MapBoxMapViewState) {
     mapViewState.mapView = this
     mapboxMap.apply {
+        getStyle {
+            mapViewState.finishedMoving()
+        }
         addOnMoveListener(object : OnMoveListener {
             override fun onMove(detector: MoveGestureDetector) = false
 

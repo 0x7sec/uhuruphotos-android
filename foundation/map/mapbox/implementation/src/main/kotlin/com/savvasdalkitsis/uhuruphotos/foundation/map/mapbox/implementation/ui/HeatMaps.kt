@@ -19,20 +19,48 @@ import com.mapbox.geojson.Feature
 import com.mapbox.geojson.FeatureCollection
 import com.mapbox.maps.extension.style.StyleContract
 import com.mapbox.maps.extension.style.expressions.dsl.generated.interpolate
+import com.mapbox.maps.extension.style.expressions.dsl.generated.literal
+import com.mapbox.maps.extension.style.expressions.dsl.generated.rgb
 import com.mapbox.maps.extension.style.layers.generated.circleLayer
 import com.mapbox.maps.extension.style.layers.generated.heatmapLayer
 import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
 import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.LatLon
 
+internal fun createHeatMapFeatureCollection(
+    points: Collection<LatLon>,
+): FeatureCollection = FeatureCollection.fromFeatures(
+    points.map { Feature.fromGeometry(it.toPoint) }
+)
+
 internal fun createHeatMapSource(
     layerId: String,
-    points: Set<LatLon>,
+    points: Collection<LatLon>,
 ) = GeoJsonSource.Builder(layerId)
-    .featureCollection(
-        FeatureCollection.fromFeatures(points
-        .map { Feature.fromGeometry(it.toPoint) })
-    )
+    .featureCollection(createHeatMapFeatureCollection(points))
     .build()
+
+internal fun heatmapGeoJsonSourceLayer(): String? = null
+
+internal fun heatmapWeightExpression() = literal(1.0)
+
+internal fun heatmapCircleRadiusExpression() = interpolate {
+    linear()
+    zoom()
+    stop {
+        literal(8)
+        literal(5)
+    }
+    stop {
+        literal(12)
+        literal(8)
+    }
+    stop {
+        literal(16)
+        literal(12)
+    }
+}
+
+internal fun heatmapCircleColorExpression() = rgb(239.0, 138.0, 98.0)
 
 internal fun createHeatmapLayer(
     layerId: String,
@@ -42,8 +70,8 @@ internal fun createHeatmapLayer(
         layerId,
         sourceId,
     ) {
-        maxZoom(9.0)
-        sourceLayer(sourceId)
+        maxZoom(12.0)
+        heatmapGeoJsonSourceLayer()?.let { sourceLayer(it) }
         heatmapColor(
             interpolate {
                 linear()
@@ -62,7 +90,7 @@ internal fun createHeatmapLayer(
                 }
                 stop {
                     literal(0.6)
-                    rgb(253.0, 219.0, 240.0)
+                    rgb(253.0, 219.0, 199.0)
                 }
                 stop {
                     literal(0.8)
@@ -74,20 +102,7 @@ internal fun createHeatmapLayer(
                 }
             }
         )
-        heatmapWeight(
-            interpolate {
-                linear()
-                get { literal("mag") }
-                stop {
-                    literal(0)
-                    literal(0)
-                }
-                stop {
-                    literal(6)
-                    literal(1)
-                }
-            }
-        )
+        heatmapWeight(heatmapWeightExpression())
         heatmapIntensity(
             interpolate {
                 linear()
@@ -97,7 +112,7 @@ internal fun createHeatmapLayer(
                     literal(1)
                 }
                 stop {
-                    literal(9)
+                    literal(12)
                     literal(3)
                 }
             }
@@ -108,11 +123,15 @@ internal fun createHeatmapLayer(
                 zoom()
                 stop {
                     literal(0)
-                    literal(2)
+                    literal(8)
                 }
                 stop {
                     literal(9)
-                    literal(20)
+                    literal(24)
+                }
+                stop {
+                    literal(12)
+                    literal(32)
                 }
             }
         )
@@ -121,11 +140,11 @@ internal fun createHeatmapLayer(
                 linear()
                 zoom()
                 stop {
-                    literal(7)
+                    literal(10)
                     literal(1)
                 }
                 stop {
-                    literal(9)
+                    literal(12)
                     literal(0)
                 }
             }
@@ -140,86 +159,22 @@ internal fun createHeatMapCircles(
         layerId,
         sourceId,
     ) {
-        circleRadius(
-            interpolate {
-                linear()
-                zoom()
-                stop {
-                    literal(7)
-                    interpolate {
-                        linear()
-                        get { literal("mag") }
-                        stop {
-                            literal(1)
-                            literal(1)
-                        }
-                        stop {
-                            literal(6)
-                            literal(4)
-                        }
-                    }
-                }
-                stop {
-                    literal(16)
-                    interpolate {
-                        linear()
-                        get { literal("mag") }
-                        stop {
-                            literal(1)
-                            literal(5)
-                        }
-                        stop {
-                            literal(6)
-                            literal(50)
-                        }
-                    }
-                }
-            }
-        )
-        circleColor(
-            interpolate {
-                linear()
-                get { literal("mag") }
-                stop {
-                    literal(1)
-                    rgba(33.0, 102.0, 172.0, 0.0)
-                }
-                stop {
-                    literal(2)
-                    rgb(102.0, 169.0, 207.0)
-                }
-                stop {
-                    literal(3)
-                    rgb(209.0, 229.0, 240.0)
-                }
-                stop {
-                    literal(4)
-                    rgb(253.0, 219.0, 199.0)
-                }
-                stop {
-                    literal(5)
-                    rgb(239.0, 138.0, 98.0)
-                }
-                stop {
-                    literal(6)
-                    rgb(178.0, 24.0, 43.0)
-                }
-            }
-        )
+        circleRadius(heatmapCircleRadiusExpression())
+        circleColor(heatmapCircleColorExpression())
         circleOpacity(
             interpolate {
                 linear()
                 zoom()
                 stop {
-                    literal(7)
+                    literal(9)
                     literal(0)
                 }
                 stop {
-                    literal(8)
+                    literal(11)
                     literal(1)
                 }
             }
         )
         circleStrokeColor("white")
-        circleStrokeWidth(0.1)
+        circleStrokeWidth(1.5)
     }
