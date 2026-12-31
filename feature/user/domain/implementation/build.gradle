@@ -4,6 +4,7 @@ dependencies {
             libs.bundles.autodagger,
             libs.hilt,
             libs.moshi,
+            libs.okhttp,
             libs.retrofit.core,
             libs.retrofit.moshi,
             libs.sqldelight.coroutines,
@@ -14,6 +15,11 @@ dependencies {
             project(":foundation:coroutines:api"),
             project(":foundation:launchers:api"),
             project(":foundation:log:api"),
+    )
+    testImplementation(
+            libs.bundles.test,
+            libs.sqldelight.adapters,
+            libs.sqldelight.sqlite,
     )
     ksp libs.autodagger.ksp
     ksp libs.moshi.ksp

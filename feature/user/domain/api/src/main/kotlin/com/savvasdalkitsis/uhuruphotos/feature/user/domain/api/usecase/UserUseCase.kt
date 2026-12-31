@@ -25,4 +25,18 @@ interface UserUseCase {
     fun observeUser(): Flow<User>
     suspend fun getRemoteUserOrRefresh(): Result<RemoteUserModel, Throwable>
     suspend fun refreshRemoteUser()
+    suspend fun updateProfile(
+        firstName: String,
+        lastName: String,
+        email: String?,
+        currentPassword: String?,
+    ): Result<RemoteUserModel, Throwable>
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+    ): Result<Unit, Throwable>
+    suspend fun uploadAvatar(
+        imageBytes: ByteArray,
+        mimeType: String,
+    ): Result<RemoteUserModel, Throwable>
 }

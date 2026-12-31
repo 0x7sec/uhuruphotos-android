@@ -69,4 +69,36 @@ internal class UserUseCase @Inject constructor(
             userRepository.refreshUser()
         }
     }
+
+    override suspend fun updateProfile(
+        firstName: String,
+        lastName: String,
+        email: String?,
+        currentPassword: String?,
+    ): Result<RemoteUserModel, Throwable> = welcomeUseCase.get(
+        withoutRemoteAccess = { Err(UserNotRemoteException()) },
+        withRemoteAccess = {
+            userRepository.updateProfile(firstName, lastName, email, currentPassword)
+        },
+    )
+
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+    ): Result<Unit, Throwable> = welcomeUseCase.get(
+        withoutRemoteAccess = { Err(UserNotRemoteException()) },
+        withRemoteAccess = {
+            userRepository.changePassword(currentPassword, newPassword)
+        },
+    )
+
+    override suspend fun uploadAvatar(
+        imageBytes: ByteArray,
+        mimeType: String,
+    ): Result<RemoteUserModel, Throwable> = welcomeUseCase.get(
+        withoutRemoteAccess = { Err(UserNotRemoteException()) },
+        withRemoteAccess = {
+            userRepository.uploadAvatar(imageBytes, mimeType)
+        },
+    )
 }

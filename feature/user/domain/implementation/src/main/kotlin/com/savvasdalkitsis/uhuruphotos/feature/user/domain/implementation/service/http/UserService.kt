@@ -15,16 +15,35 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.user.domain.implementation.service.http
 
+import com.savvasdalkitsis.uhuruphotos.feature.user.domain.implementation.service.http.request.UpdateUserRequestData
 import com.savvasdalkitsis.uhuruphotos.feature.user.domain.implementation.service.http.response.UserResponseData
+import okhttp3.MultipartBody
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
+import retrofit2.http.PATCH
+import retrofit2.http.Part
 import retrofit2.http.Path
 import se.ansman.dagger.auto.retrofit.AutoProvideService
 import javax.inject.Singleton
 
 @AutoProvideService
 @Singleton
-internal fun interface UserService {
+internal interface UserService {
 
     @GET("/api/user/{id}/")
     suspend fun getUser(@Path("id") id: String): UserResponseData
+
+    @PATCH("/api/user/{id}/")
+    suspend fun updateUser(
+        @Path("id") id: String,
+        @Body request: UpdateUserRequestData,
+    ): UserResponseData
+
+    @Multipart
+    @PATCH("/api/user/{id}/")
+    suspend fun uploadAvatar(
+        @Path("id") id: String,
+        @Part avatar: MultipartBody.Part,
+    ): UserResponseData
 }
