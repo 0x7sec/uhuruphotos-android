@@ -22,25 +22,25 @@ import com.squareup.moshi.JsonClass
 @JsonClass(generateAdapter = true)
 data class AutoAlbumSummaryResponse(
     @field:Json(name = "favorited")
-    val isFavorite: Boolean,
+    val isFavorite: Boolean? = false,
     @field:Json(name = "id")
     val id: Int,
     @field:Json(name = "photo_count")
-    val photoCount: Int,
+    val photoCount: Int? = 0,
     @field:Json(name = "photos")
-    val coverPhoto: AutoAlbumPhotoResponse,
+    val coverPhoto: AutoAlbumPhotoResponse? = null,
     @field:Json(name = "timestamp")
-    val timestamp: String,
+    val timestamp: String? = null,
     @field:Json(name = "title")
-    val title: String,
+    val title: String? = null,
 )
 
 fun AutoAlbumSummaryResponse.toAutoAlbums() = AutoAlbums(
     id = id,
-    isFavorite = isFavorite,
-    photoCount = photoCount,
-    coverPhotoHash = coverPhoto.imageHash,
-    coverPhotoIsVideo = coverPhoto.video,
+    isFavorite = isFavorite ?: false,
+    photoCount = photoCount ?: 0,
+    coverPhotoHash = coverPhoto?.imageHash.orEmpty(),
+    coverPhotoIsVideo = coverPhoto?.video ?: false,
     timestamp = timestamp,
     title = title,
 )

@@ -21,7 +21,7 @@ import com.squareup.moshi.JsonClass
 @JsonClass(generateAdapter = true)
 data class AutoAlbumPhotoResponse(
     @field:Json(name = "image_hash")
-    val imageHash: String,
+    val imageHash: String? = null,
     @field:Json(name = "video")
-    val video: Boolean,
+    val video: Boolean? = false,
 )
