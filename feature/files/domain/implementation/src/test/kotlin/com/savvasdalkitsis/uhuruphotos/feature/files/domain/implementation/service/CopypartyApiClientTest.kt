@@ -80,7 +80,7 @@ class CopypartyApiClientTest {
         val api = clientWith { req ->
             recorded += Triple(req.method, req.url.encodedPath + (req.url.encodedQuery?.let { "?$it" } ?: ""), req.header("Destination"))
             when {
-                req.url.encodedQuery == "ls&j" -> 200 to """
+                req.url.encodedQuery == "ls&j" && req.url.encodedPath == "/files/u/mukhlasg7/" -> 200 to """
                     {
                       "dirs":[{"href":"Docs/","sz":100,"ext":"---","ts":1700000000,"tags":{".files":3}}],
                       "files":[
@@ -91,6 +91,7 @@ class CopypartyApiClientTest {
                       "perms":["read","write","move","delete"]
                     }
                 """.trimIndent()
+                req.url.encodedQuery == "ls&j" -> 200 to """{"dirs":[],"files":[],"perms":["read"]}"""
                 req.url.encodedQuery == "srch" -> 200 to """
                     {"hits":[{"rp":"/files/u/mukhlasg7/Docs/note.pdf","sz":512,"ts":1700000200,"ext":"pdf"}]}
                 """.trimIndent()
@@ -126,12 +127,16 @@ class CopypartyApiClientTest {
     fun `search sends Copyparty like DSL and normalizes unprefixed hit paths`() {
         var sentBody = ""
         val api = clientWith { req ->
-            val buf = Buffer()
-            req.body?.writeTo(buf)
-            sentBody = buf.readUtf8()
-            200 to """
-                {"hits":[{"rp":"files/u/mukhlasg7/Docs/Abo%20Jaan.mp3?k=Y6jG","sz":1024,"ts":1700000200,"ext":"mp3"}]}
-            """.trimIndent()
+            if (req.url.encodedQuery == "srch") {
+                val buf = Buffer()
+                req.body?.writeTo(buf)
+                sentBody = buf.readUtf8()
+                200 to """
+                    {"hits":[{"rp":"files/u/mukhlasg7/Docs/Abo%20Jaan.mp3?k=Y6jG","sz":1024,"ts":1700000200,"ext":"mp3"}]}
+                """.trimIndent()
+            } else {
+                200 to """{"dirs":[],"files":[],"perms":["read"]}"""
+            }
         }
 
         val hits = api.search("/files/u/mukhlasg7", "Abo Jaan")
@@ -144,5 +149,78 @@ class CopypartyApiClientTest {
         assertEquals("Abo Jaan.mp3", hits.first().name)
         assertEquals("Docs/Abo Jaan.mp3", hits.first().relativePath)
         assertEquals("/files/u/mukhlasg7/Docs/Abo%20Jaan.mp3", hits.first().downloadPath)
+    }
+
+    @Test
+    fun `search finds matching empty and nested folders and ignores userRoot prefix matches`() {
+        val api = clientWith { req ->
+            val path = req.url.encodedPath
+            when {
+                req.url.encodedQuery == "ls&j" && path == "/files/u/mukhlasg7/" -> 200 to """
+                    {"dirs":[{"href":"test/","sz":0,"ext":"---","ts":1700000000,"tags":{".files":0}},{"href":"Work/","sz":0,"ext":"---","ts":1700000000,"tags":{".files":1}}],"files":[],"perms":["read"]}
+                """.trimIndent()
+                req.url.encodedQuery == "ls&j" && path == "/files/u/mukhlasg7/Work/" -> 200 to """
+                    {"dirs":[{"href":"Invoices%202026/","sz":0,"ext":"---","ts":1700000000,"tags":{".files":2}}],"files":[],"perms":["read"]}
+                """.trimIndent()
+                req.url.encodedQuery == "ls&j" -> 200 to """{"dirs":[],"files":[],"perms":["read"]}"""
+                req.url.encodedQuery == "srch" -> {
+                    val buf = Buffer()
+                    req.body?.writeTo(buf)
+                    val q = buf.readUtf8()
+                    if (q.contains("mukhlasg7")) {
+                        200 to """{"hits":[{"rp":"files/u/mukhlasg7/note.txt","sz":10,"ts":1700000000,"ext":"txt"}]}"""
+                    } else {
+                        200 to """{"hits":[]}"""
+                    }
+                }
+                else -> 404 to ""
+            }
+        }
+
+        val testHits = api.search("/files/u/mukhlasg7", "test")
+        assertEquals(1, testHits.size)
+        assertTrue(testHits.first().isDirectory)
+        assertEquals("test", testHits.first().name)
+        assertEquals("test", testHits.first().relativePath)
+        assertEquals("/files/u/mukhlasg7/test/", testHits.first().downloadPath)
+
+        val nestedHits = api.search("/files/u/mukhlasg7", "work 2026")
+        assertEquals(1, nestedHits.size)
+        assertTrue(nestedHits.first().isDirectory)
+        assertEquals("Invoices 2026", nestedHits.first().name)
+        assertEquals("Work/Invoices 2026", nestedHits.first().relativePath)
+
+        val rootPrefixHits = api.search("/files/u/mukhlasg7", "mukhlasg7")
+        assertTrue(rootPrefixHits.isEmpty())
+    }
+
+    @Test
+    fun `search derives matching ancestor folders from file hits when directory listing fails and invalidates cache`() {
+        var failList = true
+        var created = false
+        val api = clientWith { req ->
+            when {
+                req.url.encodedQuery == "ls&j" && failList -> 500 to ""
+                req.url.encodedQuery == "ls&j" && req.url.encodedPath == "/files/u/mukhlasg7/" -> 200 to (
+                    if (created) """{"dirs":[{"href":"Archive/","sz":0,"ext":"---","ts":1,"tags":{}}],"files":[],"perms":["read","write"]}"""
+                    else """{"dirs":[],"files":[],"perms":["read","write"]}"""
+                )
+                req.url.encodedQuery == "ls&j" -> 200 to """{"dirs":[],"files":[],"perms":["read"]}"""
+                req.url.encodedQuery == "srch" -> 200 to """
+                    {"hits":[{"rp":"files/u/mukhlasg7/Deep/Reports/q1.pdf","sz":10,"ts":1,"ext":"pdf"}]}
+                """.trimIndent()
+                else -> 201 to "ok"
+            }
+        }
+
+        val ancestorHits = api.search("/files/u/mukhlasg7", "Reports")
+        assertTrue(ancestorHits.any { it.isDirectory && it.relativePath == "Deep/Reports" })
+        assertTrue(ancestorHits.any { !it.isDirectory && it.relativePath == "Deep/Reports/q1.pdf" })
+
+        failList = false
+        assertTrue(api.search("/files/u/mukhlasg7", "Archive").isEmpty())
+        created = true
+        api.createFolder("/files/u/mukhlasg7", "", "Archive")
+        assertTrue(api.search("/files/u/mukhlasg7", "Archive").any { it.isDirectory && it.name == "Archive" })
     }
 }

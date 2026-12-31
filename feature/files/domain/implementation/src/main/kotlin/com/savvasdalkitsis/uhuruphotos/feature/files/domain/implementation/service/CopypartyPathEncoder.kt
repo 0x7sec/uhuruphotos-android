@@ -71,14 +71,24 @@ internal object CopypartyPathEncoder {
     fun stripHtml(raw: String?): String? =
         raw?.replace(HTML_TAG_REGEX, "")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
 
-    fun buildSearchQuery(rawQuery: String): String =
+    fun searchTokens(rawQuery: String): List<String> =
         rawQuery.trim()
             .split(Regex("\\s+"))
             .map { it.replace("\"", "").replace("*", "").trim() }
             .filter { it.isNotEmpty() }
-            .joinToString(" and ") { token ->
-                """(name like "*$token*" or path like "*$token*")"""
-            }
+
+    fun buildSearchQuery(rawQuery: String): String =
+        searchTokens(rawQuery).joinToString(" and ") { token ->
+            """(name like "*$token*" or path like "*$token*")"""
+        }
+
+    fun matchesFolderQuery(name: String, relativePath: String, tokens: List<String>): Boolean =
+        tokens.isNotEmpty() &&
+            tokens.all { relativePath.contains(it, ignoreCase = true) } &&
+            tokens.any { name.contains(it, ignoreCase = true) }
+
+    fun matchesRelativePathQuery(relativePath: String, tokens: List<String>): Boolean =
+        tokens.isNotEmpty() && tokens.all { relativePath.contains(it, ignoreCase = true) }
 
     fun supportsThumbnail(extension: String): Boolean =
         extension.lowercase() in THUMBNAIL_EXTENSIONS

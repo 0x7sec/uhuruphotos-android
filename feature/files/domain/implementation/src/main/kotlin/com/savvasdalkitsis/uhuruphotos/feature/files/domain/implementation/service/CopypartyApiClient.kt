@@ -49,6 +49,7 @@ class CopypartyApiClient @Inject constructor(
     private val mapAdapter = moshi.adapter<Map<String, Any>>(
         Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
     )
+    private val folderSearcher = CopypartyFolderSearcher()
 
     fun activeServerUrl(): String? =
         (serverUseCase.getActiveServerUrl() ?: serverUseCase.getServerUrl())
@@ -95,8 +96,16 @@ class CopypartyApiClient @Inject constructor(
     }
 
     fun search(userRoot: String, query: String): List<FileEntryModel> {
-        val dslQuery = CopypartyPathEncoder.buildSearchQuery(query)
-        if (dslQuery.isEmpty()) return emptyList()
+        val tokens = CopypartyPathEncoder.searchTokens(query)
+        if (tokens.isEmpty()) return emptyList()
+        val fileHits = searchFiles(userRoot, CopypartyPathEncoder.buildSearchQuery(query), tokens)
+        val folderHits = folderSearcher.findMatchingFolders(userRoot, tokens, fileHits) { relative ->
+            listDirectory(userRoot, relative)
+        }
+        return folderHits + fileHits
+    }
+
+    private fun searchFiles(userRoot: String, dslQuery: String, tokens: List<String>): List<FileEntryModel> {
         val baseUrl = requireBaseUrl()
         val encodedRoot = CopypartyPathEncoder.encodeFullPath(userRoot, "", trailingSlash = true)
         val body = mapAdapter.toJson(mapOf("q" to dslQuery, "n" to 100)).toRequestBody(TEXT_PLAIN)
@@ -111,7 +120,9 @@ class CopypartyApiClient @Inject constructor(
             val cleanFull = "/" + CopypartyPathEncoder.decodeHrefName(hit.path).trimStart('/')
             val relative = cleanFull.removePrefix(rootPrefix).trim('/')
             val name = relative.substringAfterLast('/')
-            if (name.isEmpty()) return@mapNotNull null
+            if (name.isEmpty() || !CopypartyPathEncoder.matchesRelativePathQuery(relative, tokens)) {
+                return@mapNotNull null
+            }
             val encodedPath = CopypartyPathEncoder.encodeFullPath(userRoot, relative, trailingSlash = false)
             FileEntryModel(
                 name = name,
@@ -140,6 +151,7 @@ class CopypartyApiClient @Inject constructor(
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Create folder failed (${response.code})")
         }
+        folderSearcher.invalidate()
     }
 
     fun rename(userRoot: String, entry: FileEntryModel, newName: String) {
@@ -160,6 +172,7 @@ class CopypartyApiClient @Inject constructor(
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Rename failed (${response.code})")
         }
+        folderSearcher.invalidate()
     }
 
     fun delete(userRoot: String, entry: FileEntryModel) {
@@ -169,6 +182,7 @@ class CopypartyApiClient @Inject constructor(
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Delete failed (${response.code})")
         }
+        folderSearcher.invalidate()
     }
 
     suspend fun uploadFile(
