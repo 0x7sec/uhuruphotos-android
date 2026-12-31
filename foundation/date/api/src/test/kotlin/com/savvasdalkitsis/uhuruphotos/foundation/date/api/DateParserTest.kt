@@ -39,10 +39,48 @@ class DateParserTest {
     }
 
     @Test
+    fun `parses and prints midnight hour date times`() {
+        val midnight = DateTime(2024, 3, 9, 0, 5, 7)
+
+        assertEquals("2024-03-09T00:05:07Z", module.parsingDateTimeFormat().print(midnight))
+        assertEquals(midnight, underTest.parseDateOrTimeString("2024-03-09T00:05:07Z"))
+    }
+
+    @Test
+    fun `parses date times with fractional seconds`() {
+        assertEquals(
+            DateTime(2026, 12, 31, 13, 29, 20),
+            underTest.parseDateOrTimeString("2026-12-31T13:29:20.772694Z"),
+        )
+        assertEquals(
+            DateTime(2025, 11, 10, 0, 0, 0),
+            underTest.parseDateOrTimeString("2025-11-10T00:00:00.000014Z"),
+        )
+    }
+
+    @Test
+    fun `parses date times with timezone offsets`() {
+        assertEquals(
+            DateTime(2026, 12, 31, 13, 29, 20),
+            underTest.parseDateOrTimeString("2026-12-31T13:29:20+05:00"),
+        )
+        assertEquals(
+            DateTime(2026, 12, 31, 0, 5, 7),
+            underTest.parseDateOrTimeString("2026-12-31T00:05:07.123456-04:00"),
+        )
+        assertEquals(
+            DateTime(2026, 12, 31, 13, 29, 20),
+            underTest.parseDateOrTimeString("2026-12-31T13:29:20+0000"),
+        )
+    }
+
+    @Test
     fun `does not parse anything else`() {
         assertNull(underTest.parseDateOrTimeString(null))
         assertNull(underTest.parseDateOrTimeString(""))
         assertNull(underTest.parseDateOrTimeString("2024/03/09 14:05:07"))
+        assertNull(underTest.parseDateOrTimeString("2024-03-09T14:05:07"))
+        assertNull(underTest.parseDateOrTimeString("2024-03-09T14:05:07.abcZ"))
         assertNull(underTest.parseDateTimeString("2024-03-09"))
         assertNull(underTest.parseDateString("2024-03-09T14:05:07Z"))
     }

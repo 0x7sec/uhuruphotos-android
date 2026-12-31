@@ -34,7 +34,53 @@ class DateParser @Inject constructor(
     fun parseDateString(date: String?) = parseString(date?.takeIf { TIME_SEPARATOR !in it }, parsingDateFormat)
 
     fun parseDateTimeString(date: String?) =
-        parseString(date?.takeIf { TIME_SEPARATOR in it && it.endsWith(UTC_SUFFIX) }, parsingDateTimeFormat)
+        parseString(date?.let(::normalizeDateTime), parsingDateTimeFormat)
+
+    private fun normalizeDateTime(date: String): String? {
+        if (date.length < BASE_LENGTH + 1 || date[DATE_END_INDEX] != TIME_SEPARATOR) return null
+        val bodyEnd = timezoneStart(date) ?: return null
+        if (bodyEnd == BASE_LENGTH && date.endsWith(UTC_SUFFIX)) return date
+        if (bodyEnd == BASE_LENGTH) return date.substring(0, BASE_LENGTH) + UTC_SUFFIX
+        if (!hasValidFractionalSeconds(date, bodyEnd)) return null
+        return date.substring(0, BASE_LENGTH) + UTC_SUFFIX
+    }
+
+    private fun timezoneStart(date: String): Int? = when {
+        date.endsWith(UTC_SUFFIX) -> date.length - 1
+        hasColonOffset(date) -> date.length - COLON_OFFSET_LENGTH
+        hasCompactOffset(date) -> date.length - COMPACT_OFFSET_LENGTH
+        else -> null
+    }
+
+    private fun hasColonOffset(date: String): Boolean {
+        val start = date.length - COLON_OFFSET_LENGTH
+        return start >= BASE_LENGTH &&
+            isSign(date[start]) &&
+            date[start + 3] == ':' &&
+            allDigits(date, start + 1, start + 3) &&
+            allDigits(date, start + 4, date.length)
+    }
+
+    private fun hasCompactOffset(date: String): Boolean {
+        val start = date.length - COMPACT_OFFSET_LENGTH
+        return start >= BASE_LENGTH &&
+            isSign(date[start]) &&
+            allDigits(date, start + 1, date.length)
+    }
+
+    private fun hasValidFractionalSeconds(date: String, bodyEnd: Int): Boolean =
+        bodyEnd > BASE_LENGTH + 1 &&
+            date[BASE_LENGTH] == '.' &&
+            allDigits(date, BASE_LENGTH + 1, bodyEnd)
+
+    private fun isSign(char: Char): Boolean = char == '+' || char == '-'
+
+    private fun allDigits(value: String, start: Int, end: Int): Boolean {
+        for (i in start until end) {
+            if (value[i] !in '0'..'9') return false
+        }
+        return start < end
+    }
 
     private fun parseString(dateString: String?, parse: DateTimeFormatter): DateTime? = try {
         dateString?.let(parse::parseDateTime)
@@ -45,5 +91,9 @@ class DateParser @Inject constructor(
     private companion object {
         const val TIME_SEPARATOR = 'T'
         const val UTC_SUFFIX = 'Z'
+        const val DATE_END_INDEX = 10
+        const val BASE_LENGTH = 19
+        const val COLON_OFFSET_LENGTH = 6
+        const val COMPACT_OFFSET_LENGTH = 5
     }
 }
