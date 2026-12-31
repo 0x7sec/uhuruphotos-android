@@ -55,14 +55,17 @@ class SearchRepository @Inject constructor(
 
     suspend fun refreshSearch(query: String) = runCatchingWithLog {
         val results = searchService.search(query)
-        for (hit in results.results.flatMap { it.toSearchHits() }) {
-            searchQueries.addSearchResult(
-                id = null,
-                query = query,
-                date = hit.date,
-                location = hit.location,
-                photoId = hit.photoId,
-            )
+        searchQueries.transaction {
+            searchQueries.deleteForQuery(query)
+            for (hit in results.results.flatMap { it.toSearchHits() }) {
+                searchQueries.addSearchResult(
+                    id = null,
+                    query = query,
+                    date = hit.date,
+                    location = hit.location,
+                    photoId = hit.photoId,
+                )
+            }
         }
     }.simple()
 

@@ -30,5 +30,8 @@ DESC;
 addSearchResult:
 INSERT OR REPLACE INTO search VALUES (?, ?, ?, ?, ?);
 
+deleteForQuery:
+DELETE FROM search WHERE `query` = :query;
+
 clearAll:
 DELETE FROM search;
