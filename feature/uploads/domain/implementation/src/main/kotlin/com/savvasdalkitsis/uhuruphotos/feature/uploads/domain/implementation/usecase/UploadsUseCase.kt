@@ -18,11 +18,16 @@ package com.savvasdalkitsis.uhuruphotos.feature.uploads.domain.implementation.us
 import android.content.Context
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.usecase.LocalMediaUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.processing.domain.api.usecase.ProcessingUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.CurrentUpload
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.SharedUploadItem
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.SharedUploadStatus
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadJob
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadStatus
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadStatus.Failed
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadStatus.InQueue
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadStatus.Processing
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadStatus.Uploading
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.usecase.SharedUploadUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.usecase.UploadUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.uploads.domain.api.model.Uploads
 import com.savvasdalkitsis.uhuruphotos.feature.uploads.domain.api.usecase.UploadsUseCase
@@ -31,12 +36,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import se.ansman.dagger.auto.AutoBind
+import java.io.File
 import javax.inject.Inject
 
 @AutoBind
 class UploadsUseCase @Inject constructor(
     private val localMediaUseCase: LocalMediaUseCase,
     private val uploadUseCase: UploadUseCase,
+    private val sharedUploadUseCase: SharedUploadUseCase,
     private val processingUseCase: ProcessingUseCase,
     @ApplicationContext private val context: Context,
 ) : UploadsUseCase {
@@ -46,35 +53,18 @@ class UploadsUseCase @Inject constructor(
             uploadUseCase.observeUploading(),
             processingUseCase.observeProcessingMedia(),
             uploadUseCase.observeCurrentUpload(),
-        ) { uploading, processing, currentUpload ->
-            uploading.mapNotNull { itemId ->
-                localMediaUseCase.getLocalMediaItem(itemId)?.let { mediaItem ->
+            sharedUploadUseCase.observeSharedUploads(),
+        ) { uploading, processing, currentUpload, shared ->
+            localUploadJobs(uploading, currentUpload) +
+                sharedUploadJobs(shared, currentUpload) +
+                processing.jobs.map { item ->
                     UploadJob(
-                        localItemId = itemId,
-                        displayName = mediaItem.displayName,
-                        contentUri = mediaItem.contentUri,
-                        status = when {
-                            currentUpload?.item?.id == itemId ->
-                                Uploading(
-                                    progressPercent = currentUpload.progressPercent,
-                                    progressDisplay = String.format(
-                                        locale = context.resources.configuration.locales[0],
-                                        format = "%.2f%%",
-                                        currentUpload.progressPercent * 100,
-                                    )
-                                )
-                            else -> InQueue
-                        }
+                        localItemId = item.localItemId,
+                        displayName = item.displayName,
+                        contentUri = item.contentUri,
+                        status = if (item.hasError) Failed(item.lastResponse) else Processing,
                     )
                 }
-            } + processing.jobs.map { item ->
-                UploadJob(
-                    localItemId = item.localItemId,
-                    displayName = item.displayName,
-                    contentUri = item.contentUri,
-                    status = if (item.hasError) Failed(item.lastResponse) else Processing,
-                )
-            }
         }.map { jobs ->
             Uploads(jobs.distinctBy { it.localItemId }.sortedWith { a, b ->
                 when {
@@ -85,5 +75,48 @@ class UploadsUseCase @Inject constructor(
                     else -> 0
                 }
             })
+        }
+
+    private suspend fun localUploadJobs(
+        uploading: Set<Long>,
+        currentUpload: CurrentUpload?,
+    ): List<UploadJob> = uploading.mapNotNull { itemId ->
+        localMediaUseCase.getLocalMediaItem(itemId)?.let { mediaItem ->
+            UploadJob(
+                localItemId = itemId,
+                displayName = mediaItem.displayName,
+                contentUri = mediaItem.contentUri,
+                status = uploadStatusFor(itemId, currentUpload),
+            )
+        }
+    }
+
+    private fun sharedUploadJobs(
+        shared: List<SharedUploadItem>,
+        currentUpload: CurrentUpload?,
+    ): List<UploadJob> = shared.map { item ->
+        UploadJob(
+            localItemId = item.id,
+            displayName = item.displayName,
+            contentUri = File(item.filePath).takeIf { it.exists() }?.toURI()?.toString().orEmpty(),
+            status = when (item.status) {
+                SharedUploadStatus.QUEUED -> uploadStatusFor(item.id, currentUpload)
+                SharedUploadStatus.PROCESSING -> Processing
+                SharedUploadStatus.FAILED -> Failed(item.error)
+            },
+        )
+    }
+
+    private fun uploadStatusFor(itemId: Long, currentUpload: CurrentUpload?): UploadStatus =
+        when (currentUpload?.item?.id) {
+            itemId -> Uploading(
+                progressPercent = currentUpload.progressPercent,
+                progressDisplay = String.format(
+                    locale = context.resources.configuration.locales[0],
+                    format = "%.2f%%",
+                    currentUpload.progressPercent * 100,
+                ),
+            )
+            else -> InQueue
         }
 }

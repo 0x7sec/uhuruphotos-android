@@ -170,4 +170,14 @@ class SyncUseCaseTest {
             underTest(SyncStatus.Enabled, emptyList(), feed(sameDay, undated)).observePendingItems().first(),
         )
     }
+
+    @Test
+    fun `pending local sync queue ignores negative id shared uploads`() = runTest {
+        val sharedJob = UploadJob(localItemId = -42L, displayName = "shared.jpg", contentUri = "file:///tmp/shared.jpg")
+
+        assertEquals(
+            listOf(UploadItem(2, "content://2")),
+            underTest(SyncStatus.Disabled, listOf(queuedJob, sharedJob)).observePendingItems().first(),
+        )
+    }
 }

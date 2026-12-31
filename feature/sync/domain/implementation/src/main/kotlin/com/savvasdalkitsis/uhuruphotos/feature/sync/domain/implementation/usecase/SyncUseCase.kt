@@ -91,7 +91,8 @@ class SyncUseCase @Inject constructor(
         }.distinctUntilChanged()
 
     private fun Uploads.pendingWith(localOnlyItems: List<UploadItem>): List<UploadItem> {
-        val (waiting, uploaded) = jobs.partition { it.status.isWaitingToUpload }
+        val localJobs = jobs.filter { it.localItemId > 0L }
+        val (waiting, uploaded) = localJobs.partition { it.status.isWaitingToUpload }
         val queued = waiting.map { item ->
             UploadItem(item.localItemId, item.contentUri)
         }
