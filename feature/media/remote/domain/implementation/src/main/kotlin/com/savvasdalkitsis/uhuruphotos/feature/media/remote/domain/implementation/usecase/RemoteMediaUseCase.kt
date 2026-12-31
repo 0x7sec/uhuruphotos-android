@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import retrofit2.Response
 import se.ansman.dagger.auto.AutoBind
 import javax.inject.Inject
@@ -77,15 +78,16 @@ class RemoteMediaUseCase @Inject constructor(
     override fun observeFavouriteRemoteMedia(): Flow<Result<List<DbRemoteMediaItemSummary>, Throwable>> =
         flow {
             emitAll(
-                withFavouriteThreshold { threshold ->
+                withFavouriteThreshold(defaultValue = flowOf(emptyList())) { threshold ->
                     remoteMediaRepository.observeFavouriteMedia(threshold)
                 }.mapToResultFlow()
             )
         }
 
-    override suspend fun getFavouriteMediaSummariesCount(): Result<Long, Throwable> = withFavouriteThreshold {
-        remoteMediaRepository.getFavouriteMediaCount(it)
-    }
+    override suspend fun getFavouriteMediaSummariesCount(): Result<Long, Throwable> =
+        withFavouriteThreshold(defaultValue = 0L) {
+            remoteMediaRepository.getFavouriteMediaCount(it)
+        }
 
     override suspend fun setMediaItemFavourite(id: String, favourite: Boolean): SimpleResult =
         userUseCase.getRemoteUserOrRefresh().andThenTry {
@@ -264,14 +266,17 @@ class RemoteMediaUseCase @Inject constructor(
         saveRemoteMediaSummaries(completeAlbum, replaceExisting = clearSummariesBeforeInserting && !completeAlbum.incomplete)
     }
 
-    private suspend fun <T> withFavouriteThreshold(action: suspend (Int) -> T): Result<T, Throwable> =
-        userUseCase.getRemoteUserOrRefresh().andThenTry {
-            action(it.favoriteMinRating ?: 0)
+    private suspend fun <T> withFavouriteThreshold(
+        defaultValue: T,
+        action: suspend (Int) -> T,
+    ): Result<T, Throwable> =
+        userUseCase.getRemoteUserOrRefresh().andThenTry { user ->
+            user.favoriteMinRating?.let { action(it) } ?: defaultValue
         }
 
     private suspend fun resultWithFavouriteThreshold(action: suspend (Int) -> SimpleResult): SimpleResult =
-        userUseCase.getRemoteUserOrRefresh().andThenTry {
-            action(it.favoriteMinRating ?: 0).getOrThrow()
+        userUseCase.getRemoteUserOrRefresh().andThenTry { user ->
+            user.favoriteMinRating?.let { action(it).getOrThrow() } ?: Unit
         }
 
     private fun saveRemoteMediaSummaries(album: RemoteMediaDayCompleteResponse, replaceExisting: Boolean) {

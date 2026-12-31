@@ -114,9 +114,16 @@ class RemoteMediaUseCaseTest {
             remoteMediaRepository, mockk(), mockk(), mockk(relaxed = true), userUseCase, summaryQueries, db,
         )
 
-        val result = useCase.getFavouriteMediaSummariesCount()
+        val count = useCase.getFavouriteMediaSummariesCount()
+        val observed = useCase.observeFavouriteRemoteMedia().first()
+        val refreshed = useCase.refreshFavouriteMedia()
 
-        assertEquals(Ok(0L), result)
+        assertEquals(Ok(0L), count)
+        assertEquals(Ok(emptyList<com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.entities.media.DbRemoteMediaItemSummary>()), observed)
+        assertEquals(Ok(Unit), refreshed)
+        io.mockk.coVerify(exactly = 0) { remoteMediaRepository.getFavouriteMediaCount(any()) }
+        verify(exactly = 0) { remoteMediaRepository.observeFavouriteMedia(any()) }
+        io.mockk.coVerify(exactly = 0) { remoteMediaRepository.getFavouriteMedia(any()) }
     }
 
     @Test
