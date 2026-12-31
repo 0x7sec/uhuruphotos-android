@@ -1,0 +1,10 @@
+android {
+    namespace 'com.savvasdalkitsis.uhuruphotos.feature.files.domain.api'
+}
+
+dependencies {
+    api(
+            libs.kotlinx.coroutines,
+            project(":foundation:result:api"),
+    )
+}

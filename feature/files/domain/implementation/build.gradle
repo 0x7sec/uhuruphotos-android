@@ -1,0 +1,28 @@
+android {
+    namespace 'com.savvasdalkitsis.uhuruphotos.feature.files.domain.implementation'
+}
+
+dependencies {
+    implementation(
+            libs.androidx.work,
+            libs.androidx.work.hilt,
+            libs.bundles.autodagger,
+            libs.hilt,
+            libs.moshi,
+            libs.okhttp,
+            project(":feature:auth:domain:api"),
+            project(":feature:files:domain:api"),
+            project(":foundation:log:api"),
+            project(":foundation:math:api"),
+            project(":foundation:notification:api"),
+            project(":foundation:result:api"),
+            project(":foundation:strings:api"),
+            project(":foundation:worker:api"),
+    )
+    testImplementation(
+            libs.bundles.test,
+            libs.robolectric,
+    )
+    ksp libs.autodagger.ksp
+    ksp libs.moshi.ksp
+}
