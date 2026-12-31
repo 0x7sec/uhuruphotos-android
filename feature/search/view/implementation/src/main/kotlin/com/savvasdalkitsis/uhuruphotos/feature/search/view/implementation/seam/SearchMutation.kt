@@ -42,6 +42,7 @@ sealed class SearchMutation(
     data class DisplaySearchResults(val clusterStates: List<ClusterState>) : SearchMutation({
         it.copy(
             isLoading = false,
+            isError = false,
             clusterStates = clusterStates.toImmutableList(),
         )
     })
