@@ -1,0 +1,51 @@
+plugins {
+    id 'kotlin-parcelize'
+    alias(libs.plugins.kotlin.compose.compiler)
+}
+
+android {
+    namespace 'com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation'
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+}
+
+dependencies {
+    implementation(
+            libs.androidx.activity,
+            libs.androidx.compose.foundation,
+            libs.androidx.compose.material.icons,
+            libs.androidx.compose.material3,
+            libs.androidx.compose.ui.tooling.preview,
+            libs.bundles.autodagger,
+            libs.hilt,
+            libs.kotlinx.immutable,
+            project(":feature:account:view:api"),
+            project(":feature:collage:view:api"),
+            project(":feature:files:domain:api"),
+            project(":feature:files:view:api"),
+            project(":feature:home:view:api"),
+            project(":feature:server:view:api"),
+            project(":foundation:compose:api"),
+            project(":foundation:icons:api"),
+            project(":foundation:image:api"),
+            project(":foundation:navigation:api"),
+            project(":foundation:result:api"),
+            project(":foundation:seam:api"),
+            project(":foundation:sharedelement:api"),
+            project(":foundation:strings:api"),
+            project(":foundation:theme:api"),
+            project(":foundation:toaster:api"),
+            project(":foundation:ui:api"),
+    )
+    debugImplementation(
+            libs.androidx.compose.ui.tooling,
+    )
+    testImplementation(
+            libs.bundles.test,
+            libs.bundles.ui.test,
+            libs.coil.compose,
+            libs.robolectric,
+    )
+    ksp libs.autodagger.ksp
+}

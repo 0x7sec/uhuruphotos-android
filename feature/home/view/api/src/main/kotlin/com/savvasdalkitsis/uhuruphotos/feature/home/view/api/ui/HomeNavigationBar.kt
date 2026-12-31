@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.CollageDisplayState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.api.navigation.DiscoverNavigationRoute
 import com.savvasdalkitsis.uhuruphotos.feature.feed.view.api.navigation.FeedNavigationRoute
+import com.savvasdalkitsis.uhuruphotos.feature.files.view.api.navigation.FilesNavigationRoute
 import com.savvasdalkitsis.uhuruphotos.feature.home.view.api.ui.NavigationStyle.BOTTOM_BAR
 import com.savvasdalkitsis.uhuruphotos.feature.home.view.api.ui.NavigationStyle.NAVIGATION_RAIL
 import com.savvasdalkitsis.uhuruphotos.feature.library.view.api.navigation.LibraryNavigationRoute
@@ -54,10 +55,12 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
+import uhuruphotos_android.foundation.icons.api.generated.resources.ic_folder
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_photo_album
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.discover
 import uhuruphotos_android.foundation.strings.api.generated.resources.feed
+import uhuruphotos_android.foundation.strings.api.generated.resources.files
 import uhuruphotos_android.foundation.strings.api.generated.resources.library
 
 @Composable
@@ -139,6 +142,13 @@ private fun Items(
             rowScope = rowScope,
         )
     }
+    NavItem(
+        label = string.files,
+        route = FilesNavigationRoute,
+        icon = painterResource(drawable.ic_folder),
+        onReselected = onReselected,
+        rowScope = rowScope,
+    )
 }
 
 @Composable

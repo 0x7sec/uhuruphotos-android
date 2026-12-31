@@ -499,6 +499,10 @@
     <string name="files_server_unreachable">Could not reach your file server. Check your connection and try again.</string>
     <string name="delete_file_confirmation">Permanently delete "%1$s"?</string>
     <string name="file_downloaded">Downloaded "%1$s"</string>
+    <string name="file_saved_to_downloads">Saved to Downloads</string>
+    <string name="list_view">List view</string>
+    <string name="grid_view">Grid view</string>
+    <string name="more_options">More options</string>
     <string name="file_download_failed">Could not download "%1$s"</string>
     <string name="file_operation_failed">Action failed. Please try again.</string>
     <string name="uploading_files">Uploading files</string>

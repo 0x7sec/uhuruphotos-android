@@ -20,6 +20,7 @@ dependencies {
             project(":feature:discover:view:api"),
             project(":feature:feed:domain:api"),
             project(":feature:feed:view:api"),
+            project(":feature:files:view:api"),
             project(":feature:library:view:api"),
             project(":foundation:navigation:api"),
     )
