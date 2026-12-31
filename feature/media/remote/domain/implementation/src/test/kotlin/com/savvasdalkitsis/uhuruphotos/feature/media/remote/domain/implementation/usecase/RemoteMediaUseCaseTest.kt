@@ -22,12 +22,15 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
+import com.github.michaelbull.result.Ok
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.Database
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummaryQueries
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.model.RemoteMediaCollectionsFilterModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaDayCompleteResponse
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaDaySummaryResponse
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaItemSummaryResponse
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.repository.RemoteMediaRepository
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -77,6 +80,43 @@ class RemoteMediaUseCaseTest {
 
         assertEquals(listOf("BEGIN", "COMMIT"), statements)
         verify { remoteMediaRepository.saveRemoteMediaSummary("1", summary) }
+    }
+
+    @Test
+    fun `hidden refresh does not overwrite main feed collection counts`() = runTest {
+        val repository = mockk<RemoteMediaRepository>(relaxed = true)
+        val collections = mockk<com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.implementation.repository.RemoteMediaCollectionsRepository> {
+            coEvery { getCollections(RemoteMediaCollectionsFilterModel.Hidden) } returns listOf(
+                RemoteMediaDaySummaryResponse("1", "2024-01-01", numberOfItems = 1),
+            )
+            coEvery { getCollection("1", RemoteMediaCollectionsFilterModel.Hidden) } returns RemoteMediaDayCompleteResponse(
+                "1", "2024-01-01", numberOfItems = 1, items = listOf(summary),
+            )
+        }
+        val useCase = RemoteMediaUseCase(
+            repository, collections, mockk(), mockk(relaxed = true), mockk(), summaryQueries, db,
+        )
+
+        useCase.refreshHiddenMedia()
+
+        verify(exactly = 0) { repository.insertMediaCollection(any()) }
+    }
+
+    @Test
+    fun `favourite threshold is not force unwrapped when user has no rating`() = runTest {
+        val user = mockk<com.savvasdalkitsis.uhuruphotos.feature.user.domain.api.model.RemoteUserModel> {
+            every { favoriteMinRating } returns null
+        }
+        val userUseCase = mockk<com.savvasdalkitsis.uhuruphotos.feature.user.domain.api.usecase.UserUseCase> {
+            coEvery { getRemoteUserOrRefresh() } returns Ok(user)
+        }
+        val useCase = RemoteMediaUseCase(
+            remoteMediaRepository, mockk(), mockk(), mockk(relaxed = true), userUseCase, summaryQueries, db,
+        )
+
+        val result = useCase.getFavouriteMediaSummariesCount()
+
+        assertEquals(Ok(0L), result)
     }
 
     @Test

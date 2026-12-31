@@ -106,7 +106,7 @@ class RemoteMediaUseCase @Inject constructor(
             clearCollectionsBeforeRefreshing = {},
             onCollection = { collection -> newFavourites += collection.items.map { it.id } },
             processSummary = remoteMediaRepository::saveRemoteMediaSummary,
-        )
+        ).getOrThrow()
         return refreshRatings(currentFavourites - newFavourites)
     }
 
@@ -232,7 +232,11 @@ class RemoteMediaUseCase @Inject constructor(
         async {
             db.transaction {
                 for (incompleteCollection in incompleteCollections) {
-                    remoteMediaRepository.insertMediaCollection(incompleteCollection.toDbModel())
+                    if (filter == RemoteMediaCollectionsFilterModel.Timeline) {
+                        remoteMediaRepository.insertMediaCollection(incompleteCollection.toDbModel())
+                    } else {
+                        remoteMediaRepository.insertMediaCollectionIfMissing(incompleteCollection.toDbModel())
+                    }
                 }
             }
         }
@@ -262,12 +266,12 @@ class RemoteMediaUseCase @Inject constructor(
 
     private suspend fun <T> withFavouriteThreshold(action: suspend (Int) -> T): Result<T, Throwable> =
         userUseCase.getRemoteUserOrRefresh().andThenTry {
-            action(it.favoriteMinRating!!)
+            action(it.favoriteMinRating ?: 0)
         }
 
     private suspend fun resultWithFavouriteThreshold(action: suspend (Int) -> SimpleResult): SimpleResult =
         userUseCase.getRemoteUserOrRefresh().andThenTry {
-            action(it.favoriteMinRating!!).getOrThrow()
+            action(it.favoriteMinRating ?: 0).getOrThrow()
         }
 
     private fun saveRemoteMediaSummaries(album: RemoteMediaDayCompleteResponse, replaceExisting: Boolean) {

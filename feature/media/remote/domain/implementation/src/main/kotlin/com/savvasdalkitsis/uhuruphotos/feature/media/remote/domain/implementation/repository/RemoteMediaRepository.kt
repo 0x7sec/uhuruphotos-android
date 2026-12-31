@@ -213,6 +213,10 @@ class RemoteMediaRepository @Inject constructor(
         remoteMediaCollectionsQueries.insert(remoteMediaCollections)
     }
 
+    fun insertMediaCollectionIfMissing(remoteMediaCollections: DbRemoteMediaCollections) {
+        remoteMediaCollectionsQueries.insertIfMissing(remoteMediaCollections)
+    }
+
     fun clearTrash() {
         remoteMediaTrashQueries.clear()
     }
