@@ -18,6 +18,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.album.auto.domain.implementation
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import com.savvasdalkitsis.uhuruphotos.feature.album.auto.domain.implementation.service.http.AutoAlbumService
+import com.savvasdalkitsis.uhuruphotos.feature.album.auto.domain.implementation.service.http.response.toMinimalDbModel
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.Database
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.album.auto.AutoAlbumPeopleQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.album.auto.AutoAlbumPhotosQueries
@@ -28,7 +29,6 @@ import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.album.auto.GetPeopl
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions.awaitList
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemDetailsQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.people.PeopleQueries
-import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.toDbModel
 import com.savvasdalkitsis.uhuruphotos.feature.people.domain.api.service.http.response.toDbModel
 import com.savvasdalkitsis.uhuruphotos.foundation.group.api.model.Group
 import com.savvasdalkitsis.uhuruphotos.foundation.log.api.runCatchingWithLog
@@ -83,7 +83,14 @@ class AutoAlbumRepository @Inject constructor(
             }
             autoAlbumPhotosQueries.removePhotosForAlbum(albumId.toString())
             for (photo in album.photos) {
-                remoteMediaItemDetailsQueries.insert(photo.toDbModel())
+                remoteMediaItemDetailsQueries.insertIfMissing(photo.toMinimalDbModel())
+                remoteMediaItemDetailsQueries.updateSummaryFromAlbum(
+                    remoteId = photo.id,
+                    timestamp = photo.timestamp,
+                    video = photo.video,
+                    rating = photo.rating?.toLong(),
+                    imageHash = photo.imageHash,
+                )
                 autoAlbumPhotosQueries.insert(photo.imageHash, albumId.toString())
             }
         }

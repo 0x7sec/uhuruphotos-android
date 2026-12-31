@@ -31,6 +31,18 @@ SELECT * FROM remoteMediaItemDetails WHERE remoteId = :id OR imageHash = :id LIM
 insert:
 INSERT OR REPLACE INTO remoteMediaItemDetails VALUES ?;
 
+insertIfMissing:
+INSERT OR IGNORE INTO remoteMediaItemDetails VALUES ?;
+
+updateSummaryFromAlbum:
+UPDATE remoteMediaItemDetails
+SET
+  remoteId = COALESCE(:remoteId, remoteId),
+  timestamp = COALESCE(:timestamp, timestamp),
+  video = COALESCE(:video, video),
+  rating = COALESCE(:rating, rating)
+WHERE imageHash = :imageHash;
+
 setRating:
 UPDATE remoteMediaItemDetails SET rating = :rating WHERE remoteId = :id OR imageHash = :id;
 
