@@ -23,5 +23,6 @@ import kotlinx.coroutines.flow.flow
 data class SavePublicServerUrl(val url: String) : SettingsAction() {
     override fun SettingsActionsContext.handle(state: SettingsState) = flow<SettingsMutation> {
         serverUseCase.setPublicServerUrl(url)
+        serverUseCase.revertToPublicServerUrl()
     }
 }
