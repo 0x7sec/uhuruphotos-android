@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,8 +42,13 @@ class MapLibreMapViewState(
     private var onStoppedMoving: (Viewport) -> Unit = {}
 
     override fun contains(latLon: LatLon): Boolean = bounds?.let { (ne, sw) ->
-        latLon.lon < ne.longitude && latLon.lon > sw.longitude &&
-                latLon.lat < ne.latitude && latLon.lat > sw.latitude
+        val inLatitude = latLon.lat <= ne.latitude && latLon.lat >= sw.latitude
+        val inLongitude = if (sw.longitude <= ne.longitude) {
+            latLon.lon <= ne.longitude && latLon.lon >= sw.longitude
+        } else {
+            latLon.lon >= sw.longitude || latLon.lon <= ne.longitude
+        }
+        inLatitude && inLongitude
     } ?: false
 
     override suspend fun centerToLocation(latLon: LatLon) = withContext(Dispatchers.Main.immediate) {
@@ -75,10 +81,15 @@ class MapLibreMapViewState(
         pointsOnVisibleMap: Collection<LatLon>,
     ) {
         val map = mapView ?: return
-        val points = pointsOnVisibleMap.toSet()
+        val points = pointsOnVisibleMap.toList()
+        var hasDrawnHeatMap by remember(map) { mutableStateOf(false) }
         LaunchedEffect(map, points) {
             if (points.isNotEmpty()) {
                 map.showHeatMap(points)
+                hasDrawnHeatMap = true
+            } else if (hasDrawnHeatMap) {
+                map.clearHeatMap()
+                hasDrawnHeatMap = false
             }
         }
     }
@@ -88,9 +99,11 @@ class MapLibreMapViewState(
             bounds = with(projection.visibleRegion.latLngBounds) {
                 northEast to southWest
             }
-            onStoppedMoving(
-                Viewport(cameraPosition.target!!.toLatLon, cameraPosition.zoom.toFloat())
-            )
+            cameraPosition.target?.let { target ->
+                onStoppedMoving(
+                    Viewport(target.toLatLon, cameraPosition.zoom.toFloat())
+                )
+            }
         }
     }
 

@@ -32,6 +32,7 @@ import org.maplibre.android.plugins.annotation.SymbolOptions
 internal fun MapView.bindTo(mapViewState: MapLibreMapViewState) {
     mapViewState.mapView = this
     getMapAsync {
+        mapViewState.finishedMoving()
         addOnCameraDidChangeListener {
             mapViewState.finishedMoving()
         }
@@ -107,7 +108,7 @@ internal fun MapView.addMarker(latLon: LatLon): () -> Unit {
     }
 }
 
-internal fun MapView.showHeatMap(points: Set<LatLon>) {
+internal fun MapView.showHeatMap(points: Collection<LatLon>) {
     withStyle { _, style ->
         with(style) {
             removeLayer("heatMap")
@@ -127,6 +128,16 @@ internal fun MapView.showHeatMap(points: Set<LatLon>) {
                 ),
                 "heatMap",
             )
+        }
+    }
+}
+
+internal fun MapView.clearHeatMap() {
+    withStyle { _, style ->
+        with(style) {
+            removeLayer("heatMap")
+            removeLayer("heatMapCircles")
+            removeSource("heatMapPoints")
         }
     }
 }

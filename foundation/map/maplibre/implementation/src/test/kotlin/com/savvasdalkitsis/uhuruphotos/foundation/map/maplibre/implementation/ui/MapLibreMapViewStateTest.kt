@@ -30,6 +30,8 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -69,6 +71,7 @@ class MapLibreMapViewStateTest {
         mockkStatic(EXTENSIONS)
         every { mapView.addMarker(any()) } returns { markersRemoved++ }
         every { mapView.showHeatMap(any()) } returns Unit
+        every { mapView.clearHeatMap() } returns Unit
     }
 
     @After
@@ -116,7 +119,7 @@ class MapLibreMapViewStateTest {
 
         recomposeTwice()
 
-        verify(exactly = 1) { mapView.showHeatMap(points) }
+        verify(exactly = 1) { mapView.showHeatMap(points.toList()) }
     }
 
     @Test
@@ -126,7 +129,7 @@ class MapLibreMapViewStateTest {
         state.mapView = mapView
         composeRule.waitForIdle()
 
-        verify(exactly = 1) { mapView.showHeatMap(points) }
+        verify(exactly = 1) { mapView.showHeatMap(points.toList()) }
     }
 
     @Test
@@ -135,6 +138,46 @@ class MapLibreMapViewStateTest {
         showOnMap { state.HeatMap(points, emptySet()) }
 
         verify(exactly = 0) { mapView.showHeatMap(any()) }
+    }
+
+    @Test
+    fun `preserves duplicate points and clears heat map when visible points become empty`() {
+        var visible by mutableStateOf(listOf(berlin, berlin))
+        state.mapView = mapView
+        showOnMap { state.HeatMap(listOf(berlin, berlin), visible) }
+
+        verify(exactly = 1) { mapView.showHeatMap(listOf(berlin, berlin)) }
+
+        visible = emptyList()
+        composeRule.waitForIdle()
+
+        verify(exactly = 1) { mapView.clearHeatMap() }
+    }
+
+    @Test
+    fun `contains points across the antimeridian`() {
+        state.mapView = mapView
+        val ne = org.maplibre.android.geometry.LatLng(20.0, -170.0)
+        val sw = org.maplibre.android.geometry.LatLng(-20.0, 170.0)
+        val region = VisibleRegion(
+            org.maplibre.android.geometry.LatLng(20.0, 170.0),
+            ne,
+            sw,
+            org.maplibre.android.geometry.LatLng(-20.0, -170.0),
+            mockk {
+                every { northEast } returns ne
+                every { southWest } returns sw
+            },
+        )
+        every { mapView.getMapAsync(any()) } answers { firstArg<OnMapReadyCallback>().onMapReady(map) }
+        every { map.cameraPosition } returns camera
+        every { map.projection.visibleRegion } returns region
+
+        state.finishedMoving()
+
+        assertTrue(state.contains(LatLon(0.0, 175.0)))
+        assertTrue(state.contains(LatLon(0.0, -175.0)))
+        assertFalse(state.contains(LatLon(0.0, 0.0)))
     }
 
     @Test
