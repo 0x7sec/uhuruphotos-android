@@ -33,5 +33,5 @@ class MediaStoreVersionRepository @Inject constructor(
         get() = preferences.get(key, defaultValue = "")
         set(value) { preferences.set(key, value) }
 
-    val latestMediaStoreVersion get() = localMediaService.mediaStoreCurrentVersion
+    val latestMediaStoreVersion get() = "${localMediaService.mediaStoreCurrentVersion}:date-v2"
 }

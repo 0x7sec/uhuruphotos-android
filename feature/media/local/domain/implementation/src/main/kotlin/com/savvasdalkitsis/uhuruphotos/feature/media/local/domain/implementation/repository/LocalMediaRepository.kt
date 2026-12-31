@@ -31,6 +31,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.local.LocalMe
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.local.LocalMediaItemDetailsQueries
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.LocalMediaDeletionException
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.implementation.module.LocalMediaModule
+import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.implementation.service.LocalMediaDateResolver
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.implementation.service.LocalMediaService
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.implementation.service.model.LocalMediaStoreServiceItem
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.implementation.service.model.LocalMediaStoreServiceItem.Photo
@@ -190,7 +191,7 @@ class LocalMediaRepository @Inject constructor(
             LocalMediaItemDetails(
                 id = item.id,
                 displayName = item.displayName,
-                dateTaken = (exif.dateTime ?: item.dateTaken).toDateString(),
+                dateTaken = LocalMediaDateResolver.resolveWithExif(exif.dateTime, item.dateTaken).toDateString(),
                 bucketId = item.bucketId,
                 bucketName = item.bucketName,
                 width = item.width ?: 0,

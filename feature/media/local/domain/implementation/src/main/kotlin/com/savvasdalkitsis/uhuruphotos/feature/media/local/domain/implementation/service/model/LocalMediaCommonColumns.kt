@@ -17,6 +17,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.implementatio
 
 import android.provider.MediaStore.MediaColumns.DATA
 import android.provider.MediaStore.MediaColumns.DATE_ADDED
+import android.provider.MediaStore.MediaColumns.DATE_MODIFIED
 import android.provider.MediaStore.MediaColumns.DATE_TAKEN
 import android.provider.MediaStore.MediaColumns.DISPLAY_NAME
 import android.provider.MediaStore.MediaColumns.HEIGHT
@@ -35,5 +36,6 @@ internal data object LocalMediaCommonColumns {
         DATE_TAKEN,
         DATA,
         DATE_ADDED,
+        DATE_MODIFIED,
     )
 }

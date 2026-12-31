@@ -97,4 +97,24 @@ class LocalMediaRepositorySyncTest {
 
         assertEquals(listOf(present.id), queries.getExistingIds().executeAsList())
     }
+
+    @Test
+    fun `ignores bogus 1971 exif date and keeps valid media store date`() = runTest {
+        mockkStatic(Color::class)
+        every { Color.rgb(any<Int>(), any<Int>(), any<Int>()) } returns 0
+        val expectedMillis = org.joda.time.LocalDateTime(2024, 5, 6, 10, 0, 0).toDateTime().millis
+        val itemWithValidDate = photo(3).copy(dateTaken = expectedMillis)
+        coEvery { service.getPhotosForBucket(7) } returns listOf(itemWithValidDate)
+        every { contentResolver.openInputStream(itemWithValidDate.contentUri) } answers {
+            ByteArrayInputStream(byteArrayOf(1, 2, 3))
+        }
+        every { exifUseCase.extractFrom(any<java.io.InputStream>()) } returns mockk {
+            every { dateTime } returns 31_536_000_000L
+            every { latLon } returns null
+        }
+
+        underTest.refresh()
+
+        assertEquals("2024-05-06", queries.getItem(3).executeAsOne().dateTaken)
+    }
 }

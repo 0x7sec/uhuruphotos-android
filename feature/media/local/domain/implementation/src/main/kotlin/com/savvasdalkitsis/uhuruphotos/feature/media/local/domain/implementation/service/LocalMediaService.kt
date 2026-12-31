@@ -73,12 +73,18 @@ class LocalMediaService @Inject constructor(
             rowHandler = photoRowHandler,
         )
 
-    private val photoRowHandler: Cursor.() -> LocalMediaStoreServiceItem.Photo = {
+    internal val photoRowHandler: Cursor.() -> LocalMediaStoreServiceItem.Photo = {
         val id = long(Images.Media._ID)
+        val displayName = string(Images.Media.DISPLAY_NAME)
         LocalMediaStoreServiceItem.Photo(
             id = id,
-            displayName = string(Images.Media.DISPLAY_NAME),
-            dateTaken = long(Images.Media.DATE_TAKEN).orFrom { long(Images.Media.DATE_ADDED) * 1000 },
+            displayName = displayName,
+            dateTaken = LocalMediaDateResolver.resolveFromMediaStore(
+                displayName = displayName,
+                dateTaken = long(Images.Media.DATE_TAKEN),
+                dateModifiedSeconds = optionalLong(Images.Media.DATE_MODIFIED),
+                dateAddedSeconds = long(Images.Media.DATE_ADDED),
+            ),
             bucketId = int(Images.Media.BUCKET_ID),
             bucketName = nullableString(Images.Media.BUCKET_DISPLAY_NAME) ?: "-",
             width = int(Images.Media.WIDTH),
@@ -141,10 +147,16 @@ class LocalMediaService @Inject constructor(
 
     internal val videoRowHandler: Cursor.() -> LocalMediaStoreServiceItem.Video = {
         val id = long(Video.Media._ID)
+        val displayName = string(Video.Media.DISPLAY_NAME)
         LocalMediaStoreServiceItem.Video(
             id = id,
-            displayName = string(Video.Media.DISPLAY_NAME),
-            dateTaken = long(Video.Media.DATE_TAKEN).orFrom { long(Video.Media.DATE_ADDED) * 1000 },
+            displayName = displayName,
+            dateTaken = LocalMediaDateResolver.resolveFromMediaStore(
+                displayName = displayName,
+                dateTaken = long(Video.Media.DATE_TAKEN),
+                dateModifiedSeconds = optionalLong(Video.Media.DATE_MODIFIED),
+                dateAddedSeconds = long(Video.Media.DATE_ADDED),
+            ),
             bucketId = int(Video.Media.BUCKET_ID),
             bucketName = nullableString(Video.Media.BUCKET_DISPLAY_NAME) ?: "-",
             width = int(Video.Media.WIDTH),
@@ -227,6 +239,8 @@ class LocalMediaService @Inject constructor(
     }
 
     private fun Cursor.long(col: String) = tryGet(col, ::getLong)
+    private fun Cursor.optionalLong(col: String): Long =
+        getColumnIndex(col).takeIf { it >= 0 }?.let(::getLong) ?: 0L
     private fun Cursor.nullableString(col: String) = try {
         getStringOrNull(getColumnIndexOrThrow(col))
     } catch (e: Exception) {
@@ -242,5 +256,4 @@ class LocalMediaService @Inject constructor(
         } catch (e: Exception) {
             throw IllegalStateException("Could not get column: $col", e)
         }
-    private fun Long.orFrom(block: () -> Long) = this.takeIf { it > 0 } ?: block()
 }
