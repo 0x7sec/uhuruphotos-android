@@ -137,6 +137,18 @@ class LocalMediaRepositoryTest {
     }
 
     @Test
+    fun `refreshing a vanished local item removes its row and thumbnail`() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).apply { Database.Schema.create(this) }
+        val realQueries = LocalMediaItemDetailsQueries(driver, mockk(relaxed = true))
+        coEvery { service.getPhotosForId(9) } returns emptyList()
+
+        repository(realQueries).refreshItem(9, video = false)
+
+        verify { thumbnails.delete(9L) }
+        driver.close()
+    }
+
+    @Test
     fun `removing media deletes its thumbnails`() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).apply { Database.Schema.create(this) }
 

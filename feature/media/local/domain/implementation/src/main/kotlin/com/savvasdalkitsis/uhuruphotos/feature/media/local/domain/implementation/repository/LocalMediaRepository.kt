@@ -223,13 +223,18 @@ class LocalMediaRepository @Inject constructor(
     }
 
     suspend fun refreshItem(id: Long, video: Boolean) = runCatchingWithLog {
-        when {
+        val items = when {
             video -> localMediaService.getVideosForId(id)
             else -> localMediaService.getPhotosForId(id)
-        }.processAndInsertItems(
-            removeMissingItems = false,
-            forceProcess = true,
-        )
+        }
+        if (items.isEmpty()) {
+            removeItemsFromDb(id)
+        } else {
+            items.processAndInsertItems(
+                removeMissingItems = false,
+                forceProcess = true,
+            )
+        }
     }.simple()
 
     fun observeItem(id: Long): Flow<LocalMediaItemDetails> =
