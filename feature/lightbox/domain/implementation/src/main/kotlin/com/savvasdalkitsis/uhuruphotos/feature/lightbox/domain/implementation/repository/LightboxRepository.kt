@@ -50,11 +50,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Singleton
 
 typealias DbLightboxDetails = com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.lightbox.LightboxDetails
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@Singleton
 class LightboxRepository @Inject constructor(
     private val remoteMediaUseCase: RemoteMediaUseCase,
     private val localMediaUseCase: LocalMediaUseCase,
@@ -126,9 +129,9 @@ class LightboxRepository @Inject constructor(
         }
     }
 
-    private val photoMutexes = mutableMapOf<String, Mutex>()
+    private val photoMutexes = ConcurrentHashMap<String, Mutex>()
 
-    private fun mutexFor(md5: String): Mutex = photoMutexes.getOrPut(md5) { Mutex() }
+    private fun mutexFor(md5: String): Mutex = photoMutexes.computeIfAbsent(md5) { Mutex() }
 
     private suspend fun MediaIdModel<*>.refreshedRemote(): Result<DbRemoteMediaItemDetails?, Throwable> = coroutineBinding {
         findRemote?.let { remote ->

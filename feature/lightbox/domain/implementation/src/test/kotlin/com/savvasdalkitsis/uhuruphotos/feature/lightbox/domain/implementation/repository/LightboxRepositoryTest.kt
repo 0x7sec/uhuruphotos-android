@@ -39,7 +39,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
+import javax.inject.Singleton
 
 class LightboxRepositoryTest {
 
@@ -95,5 +97,10 @@ class LightboxRepositoryTest {
         save.await()
 
         assertEquals("new caption", queries.get("hash1").executeAsOne().userCaption)
+    }
+
+    @Test
+    fun `is singleton scoped so per-photo locks are shared across callers`() {
+        assertNotNull(LightboxRepository::class.java.getAnnotation(Singleton::class.java))
     }
 }
