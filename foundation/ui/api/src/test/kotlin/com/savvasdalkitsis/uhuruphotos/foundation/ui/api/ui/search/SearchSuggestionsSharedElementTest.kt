@@ -108,6 +108,7 @@ class SearchSuggestionsSharedElementTest {
         SearchField(
             queryCacheKey = "search",
             latestQuery = "Ali",
+            autoFocus = true,
             searchSuggestions = persistentListOf(personSuggestion),
             suggestionLeadingContent = persistentMapOf(
                 personSuggestion.type to { PersonPicture(Modifier.fillMaxSize()) },

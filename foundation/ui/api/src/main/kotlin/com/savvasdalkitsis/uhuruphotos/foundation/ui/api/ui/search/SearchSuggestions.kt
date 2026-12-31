@@ -43,34 +43,38 @@ internal fun SearchSuggestions(
     suggestions: ImmutableList<SearchSuggestion>,
     leadingContent: ImmutableMap<String, @Composable SharedTransitionScope.(SearchSuggestion) -> Unit> = persistentMapOf(),
     trailingContent: ImmutableMap<String, @Composable (SearchSuggestion) -> Unit> = persistentMapOf(),
+    onDismiss: () -> Unit = {},
     onSearchAction: (SearchSuggestion) -> Unit,
 ) {
-    Popup {
+    Popup(onDismissRequest = onDismiss) {
         SharedTransitionLayout {
             Card(
                 modifier = Modifier
-                    .clip(MaterialTheme.shapes.large)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(MaterialTheme.shapes.large),
                 shape = CardDefaults.elevatedShape,
                 colors = CardDefaults.elevatedCardColors(),
+                elevation = CardDefaults.elevatedCardElevation(),
             ) {
                 val height = when (LocalConfiguration.current.orientation) {
                     ORIENTATION_LANDSCAPE -> 120.dp
                     else -> 320.dp
                 }
+                val uniqueSuggestions = suggestions.distinctBy { it.type to it.filterable }
                 LazyColumn(
                     modifier = Modifier
                         .heightIn(max = height)
                         .animateContentSize()
                 ) {
-                    for ((index, suggestion) in suggestions.withIndex()) {
-                        item(index, contentType = "${suggestion.type}SearchSuggestion") {
+                    for (suggestion in uniqueSuggestions) {
+                        item(
+                            key = "${suggestion.type}:${suggestion.filterable}",
+                            contentType = "${suggestion.type}SearchSuggestion",
+                        ) {
                             Suggestion(
                                 modifier = Modifier.animateItem(),
                                 text = suggestion.filterable,
-                                onClick = {
-                                    onSearchAction(suggestion)
-                                },
+                                onClick = { onSearchAction(suggestion) },
                                 leadingContent = {
                                     leadingContent[suggestion.type]?.invoke(this, suggestion)
                                 },

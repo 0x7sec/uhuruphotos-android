@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -81,34 +82,45 @@ fun SharedTransitionScope.SearchField(
     onSearchFor: (String) -> Unit,
 ) {
     var query by remember(queryCacheKey) { mutableStateOf(latestQuery) }
-    var showClearButton by remember { mutableStateOf(true) }
+    var isFocused by remember { mutableStateOf(false) }
+    var suggestionsDismissed by remember(queryCacheKey) { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+
+    fun changeQuery(newQuery: String) {
+        query = newQuery
+        suggestionsDismissed = false
+        onNewQuery(newQuery)
+    }
+
+    fun submitQuery() {
+        val trimmed = query.trim()
+        if (trimmed.isNotEmpty()) {
+            suggestionsDismissed = true
+            focusManager.clearFocus()
+            onSearchFor(trimmed)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(12.dp)
             .clip(MaterialTheme.shapes.large)
     ) {
-        fun changeQuery(newQuery: String) {
-            query = newQuery
-            onNewQuery(newQuery)
-        }
-        val focusRequester = remember { FocusRequester() }
-
-        val modifier = remember(enabled) {
-            Modifier
-                .fillMaxWidth()
-                .focusRequester(focusRequester)
-                .onFocusChanged { showClearButton = it.isFocused }
-                .run {
-                    if (enabled)
-                        this
-                    else
-                        clickable { onDisabledClick() }
+        val fieldModifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .onFocusChanged { focusState ->
+                isFocused = focusState.hasFocus
+                if (focusState.hasFocus) {
+                    suggestionsDismissed = false
                 }
-        }
+            }
+            .let { base -> if (enabled) base else base.clickable { onDisabledClick() } }
 
         TextField(
-            modifier = modifier,
+            modifier = fieldModifier,
             enabled = enabled,
             maxLines = 1,
             singleLine = true,
@@ -120,65 +132,86 @@ fun SharedTransitionScope.SearchField(
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             ),
             trailingIcon = {
-                Row {
-                    AnimatedVisibility(
-                        visible = showClearButton,
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        IconButton(onClick = {
-                            changeQuery("")
-                        }) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(string.clear)
-                            )
-                        }
-                    }
-
-                    if (showSearchIcon) {
-                        IconButton(
-                            enabled = enabled,
-                            onClick = { onSearchFor(query) }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = stringResource(string.search_icon)
-                            )
-                        }
-                    }
-                }
+                SearchFieldTrailingIcons(
+                    enabled = enabled,
+                    showClearButton = enabled && query.isNotEmpty(),
+                    showSearchIcon = showSearchIcon,
+                    onClear = { changeQuery("") },
+                    onSearch = ::submitQuery,
+                )
             },
             keyboardOptions = KeyboardOptions.Default.copy(
                 autoCorrectEnabled = true,
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Search,
             ),
-            keyboardActions = KeyboardActions(
-                onSearch = { onSearchFor(query) }
-            ),
+            keyboardActions = KeyboardActions(onSearch = { submitQuery() }),
             placeholder = { Text(stringResource(string.search_for_something)) },
             value = query,
-            onValueChange = ::changeQuery
+            onValueChange = ::changeQuery,
         )
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(autoFocus) {
             if (autoFocus) {
                 focusRequester.requestFocus()
             }
         }
 
         val heightShort = LocalWindowSize.current.heightSizeClass == WindowHeightSizeClass.Compact
-        AnimatedVisibility(
-            visible = !heightShort && query.isNotEmpty() && searchSuggestions.isNotEmpty(),
-        ) {
+        val showSuggestions = !heightShort && enabled && isFocused && !suggestionsDismissed && searchSuggestions.isNotEmpty()
+        if (showSuggestions) {
             SearchSuggestions(
                 suggestions = searchSuggestions,
                 leadingContent = suggestionLeadingContent,
                 trailingContent = suggestionTrailingContent,
+                onDismiss = {
+                    suggestionsDismissed = true
+                    focusManager.clearFocus()
+                },
+            ) { suggestion ->
+                changeQuery(suggestion.filterable)
+                suggestionsDismissed = true
+                focusManager.clearFocus()
+                onSearchForSuggestion(suggestion)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchFieldTrailingIcons(
+    enabled: Boolean,
+    showClearButton: Boolean,
+    showSearchIcon: Boolean,
+    onClear: () -> Unit,
+    onSearch: () -> Unit,
+) {
+    Row {
+        AnimatedVisibility(
+            visible = showClearButton,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            IconButton(
+                enabled = enabled,
+                onClick = onClear,
             ) {
-                query = it.filterable
-                onSearchForSuggestion(it)
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(string.clear),
+                )
+            }
+        }
+
+        if (showSearchIcon) {
+            IconButton(
+                enabled = enabled,
+                onClick = onSearch,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = stringResource(string.search_icon),
+                )
             }
         }
     }
