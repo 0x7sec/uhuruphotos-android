@@ -48,6 +48,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 typealias DbLightboxDetails = com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.lightbox.LightboxDetails
@@ -72,7 +74,9 @@ class LightboxRepository @Inject constructor(
             .filterNotNull()
     }
 
-    suspend fun refreshDetails(id: MediaIdModel<*>, mediaHash: MediaItemHashModel): SimpleResult = coroutineBinding {
+    suspend fun refreshDetails(id: MediaIdModel<*>, mediaHash: MediaItemHashModel): SimpleResult =
+        mutexFor(mediaHash.md5.value).withLock {
+            coroutineBinding {
         if (getDbDetails(mediaHash.md5) == null) {
             lightboxDetailsQueries.touch(mediaHash.md5.value)
         }
@@ -100,6 +104,7 @@ class LightboxRepository @Inject constructor(
             )
         }
     }
+        }
 
     suspend fun saveCaption(
         id: MediaIdModel<*>,
@@ -108,16 +113,22 @@ class LightboxRepository @Inject constructor(
     ): SimpleResult {
         val remoteId = id.findRemote?.value
             ?: return Err(IllegalStateException("Cannot save caption for local-only media"))
-        return remoteMediaUseCase.saveCaption(remoteId, caption).onSuccess {
-            if (getDbDetails(mediaHash.md5) == null) {
-                lightboxDetailsQueries.touch(mediaHash.md5.value)
+        return mutexFor(mediaHash.md5.value).withLock {
+            remoteMediaUseCase.saveCaption(remoteId, caption).onSuccess {
+                if (getDbDetails(mediaHash.md5) == null) {
+                    lightboxDetailsQueries.touch(mediaHash.md5.value)
+                }
+                lightboxDetailsQueries.updateUserCaption(
+                    userCaption = caption.trim().ifEmpty { null },
+                    md5 = mediaHash.md5.value,
+                )
             }
-            lightboxDetailsQueries.updateUserCaption(
-                userCaption = caption.trim().ifEmpty { null },
-                md5 = mediaHash.md5.value,
-            )
         }
     }
+
+    private val photoMutexes = mutableMapOf<String, Mutex>()
+
+    private fun mutexFor(md5: String): Mutex = photoMutexes.getOrPut(md5) { Mutex() }
 
     private suspend fun MediaIdModel<*>.refreshedRemote(): Result<DbRemoteMediaItemDetails?, Throwable> = coroutineBinding {
         findRemote?.let { remote ->

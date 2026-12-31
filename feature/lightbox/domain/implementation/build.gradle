@@ -17,5 +17,10 @@ dependencies {
             project(":foundation:launchers:api"),
             project(":foundation:log:api"),
     )
+    testImplementation(
+            libs.bundles.test,
+            libs.sqldelight.adapters,
+            libs.sqldelight.sqlite,
+    )
     ksp libs.autodagger.ksp
 }
