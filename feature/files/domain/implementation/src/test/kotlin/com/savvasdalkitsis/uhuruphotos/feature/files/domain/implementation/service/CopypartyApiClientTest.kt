@@ -214,13 +214,43 @@ class CopypartyApiClientTest {
         }
 
         val ancestorHits = api.search("/files/u/mukhlasg7", "Reports")
-        assertTrue(ancestorHits.any { it.isDirectory && it.relativePath == "Deep/Reports" })
-        assertTrue(ancestorHits.any { !it.isDirectory && it.relativePath == "Deep/Reports/q1.pdf" })
+        assertEquals(listOf("Deep/Reports"), ancestorHits.map { it.relativePath })
+        assertTrue(ancestorHits.single().isDirectory)
+
+        val scopedFileHits = api.search("/files/u/mukhlasg7", "Reports q1")
+        assertEquals(listOf("Deep/Reports/q1.pdf"), scopedFileHits.map { it.relativePath })
+        assertTrue(!scopedFileHits.single().isDirectory)
 
         failList = false
         assertTrue(api.search("/files/u/mukhlasg7", "Archive").isEmpty())
         created = true
         api.createFolder("/files/u/mukhlasg7", "", "Archive")
         assertTrue(api.search("/files/u/mukhlasg7", "Archive").any { it.isDirectory && it.name == "Archive" })
+    }
+
+    @Test
+    fun `search for folder name excludes files inside it whose names do not match`() {
+        val api = clientWith { req ->
+            when {
+                req.url.encodedQuery == "ls&j" && req.url.encodedPath == "/files/u/mukhlasg7/" -> 200 to """
+                    {"dirs":[{"href":"test/","sz":0,"ext":"---","ts":1700000000,"tags":{".files":1}}],"files":[],"perms":["read"]}
+                """.trimIndent()
+                req.url.encodedQuery == "ls&j" -> 200 to """{"dirs":[],"files":[],"perms":["read"]}"""
+                req.url.encodedQuery == "srch" -> 200 to """
+                    {"hits":[{"rp":"files/u/mukhlasg7/test/ilovepdf_pages-to-jpg%20(2).zip","sz":100,"ts":1700000000,"ext":"zip"}]}
+                """.trimIndent()
+                else -> 404 to ""
+            }
+        }
+
+        val folderOnly = api.search("/files/u/mukhlasg7", "test")
+        assertEquals(1, folderOnly.size)
+        assertTrue(folderOnly.single().isDirectory)
+        assertEquals("test", folderOnly.single().name)
+
+        val fileByName = api.search("/files/u/mukhlasg7", "ilove")
+        assertEquals(1, fileByName.size)
+        assertTrue(!fileByName.single().isDirectory)
+        assertEquals("test/ilovepdf_pages-to-jpg (2).zip", fileByName.single().relativePath)
     }
 }

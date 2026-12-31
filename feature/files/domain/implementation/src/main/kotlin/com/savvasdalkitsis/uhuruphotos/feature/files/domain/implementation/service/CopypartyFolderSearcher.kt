@@ -37,17 +37,17 @@ internal class CopypartyFolderSearcher(
     fun findMatchingFolders(
         userRoot: String,
         tokens: List<String>,
-        fileHits: List<FileEntryModel>,
+        hitRelativePaths: List<String>,
         listDir: (String) -> FilesDirectoryModel,
     ): List<FileEntryModel> {
         if (tokens.isEmpty()) return emptyList()
         val byPath = linkedMapOf<String, FileEntryModel>()
         for (folder in loadFolders(userRoot, listDir)) {
-            if (CopypartyPathEncoder.matchesFolderQuery(folder.name, folder.relativePath, tokens)) {
+            if (CopypartyPathEncoder.matchesEntryQuery(folder.name, folder.relativePath, tokens)) {
                 byPath[folder.relativePath] = folder
             }
         }
-        for (ancestor in extractMatchingAncestors(userRoot, fileHits, tokens)) {
+        for (ancestor in extractMatchingAncestors(userRoot, hitRelativePaths, tokens)) {
             byPath.putIfAbsent(ancestor.relativePath, ancestor)
         }
         return byPath.values.toList()
@@ -107,15 +107,15 @@ internal class CopypartyFolderSearcher(
 
     private fun extractMatchingAncestors(
         userRoot: String,
-        fileHits: List<FileEntryModel>,
+        hitRelativePaths: List<String>,
         tokens: List<String>,
     ): List<FileEntryModel> {
         val ancestors = linkedMapOf<String, FileEntryModel>()
-        for (hit in fileHits) {
-            var parent = CopypartyPathEncoder.parentOf(hit.relativePath)
+        for (relativePath in hitRelativePaths) {
+            var parent = CopypartyPathEncoder.parentOf(relativePath)
             while (parent.isNotEmpty()) {
                 val name = parent.substringAfterLast('/')
-                if (CopypartyPathEncoder.matchesFolderQuery(name, parent, tokens)) {
+                if (CopypartyPathEncoder.matchesEntryQuery(name, parent, tokens)) {
                     ancestors.putIfAbsent(parent, syntheticFolder(userRoot, parent, name))
                 }
                 parent = CopypartyPathEncoder.parentOf(parent)

@@ -82,13 +82,10 @@ internal object CopypartyPathEncoder {
             """(name like "*$token*" or path like "*$token*")"""
         }
 
-    fun matchesFolderQuery(name: String, relativePath: String, tokens: List<String>): Boolean =
+    fun matchesEntryQuery(name: String, relativePath: String, tokens: List<String>): Boolean =
         tokens.isNotEmpty() &&
             tokens.all { relativePath.contains(it, ignoreCase = true) } &&
             tokens.any { name.contains(it, ignoreCase = true) }
-
-    fun matchesRelativePathQuery(relativePath: String, tokens: List<String>): Boolean =
-        tokens.isNotEmpty() && tokens.all { relativePath.contains(it, ignoreCase = true) }
 
     fun supportsThumbnail(extension: String): Boolean =
         extension.lowercase() in THUMBNAIL_EXTENSIONS

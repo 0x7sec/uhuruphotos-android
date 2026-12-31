@@ -98,14 +98,18 @@ class CopypartyApiClient @Inject constructor(
     fun search(userRoot: String, query: String): List<FileEntryModel> {
         val tokens = CopypartyPathEncoder.searchTokens(query)
         if (tokens.isEmpty()) return emptyList()
-        val fileHits = searchFiles(userRoot, CopypartyPathEncoder.buildSearchQuery(query), tokens)
-        val folderHits = folderSearcher.findMatchingFolders(userRoot, tokens, fileHits) { relative ->
+        val (fileHits, rawHitPaths) = searchFiles(userRoot, CopypartyPathEncoder.buildSearchQuery(query), tokens)
+        val folderHits = folderSearcher.findMatchingFolders(userRoot, tokens, rawHitPaths) { relative ->
             listDirectory(userRoot, relative)
         }
         return folderHits + fileHits
     }
 
-    private fun searchFiles(userRoot: String, dslQuery: String, tokens: List<String>): List<FileEntryModel> {
+    private fun searchFiles(
+        userRoot: String,
+        dslQuery: String,
+        tokens: List<String>,
+    ): Pair<List<FileEntryModel>, List<String>> {
         val baseUrl = requireBaseUrl()
         val encodedRoot = CopypartyPathEncoder.encodeFullPath(userRoot, "", trailingSlash = true)
         val body = mapAdapter.toJson(mapOf("q" to dslQuery, "n" to 100)).toRequestBody(TEXT_PLAIN)
@@ -116,11 +120,14 @@ class CopypartyApiClient @Inject constructor(
             searchAdapter.fromJson(raw) ?: throw IOException("Invalid search JSON")
         }
         val rootPrefix = "/" + userRoot.trim('/') + "/"
-        return parsed.hits.mapNotNull { hit ->
+        val rawPaths = mutableListOf<String>()
+        val files = parsed.hits.mapNotNull { hit ->
             val cleanFull = "/" + CopypartyPathEncoder.decodeHrefName(hit.path).trimStart('/')
             val relative = cleanFull.removePrefix(rootPrefix).trim('/')
             val name = relative.substringAfterLast('/')
-            if (name.isEmpty() || !CopypartyPathEncoder.matchesRelativePathQuery(relative, tokens)) {
+            if (name.isEmpty()) return@mapNotNull null
+            rawPaths += relative
+            if (!CopypartyPathEncoder.matchesEntryQuery(name, relative, tokens)) {
                 return@mapNotNull null
             }
             val encodedPath = CopypartyPathEncoder.encodeFullPath(userRoot, relative, trailingSlash = false)
@@ -135,6 +142,7 @@ class CopypartyApiClient @Inject constructor(
                 extension = hit.ext.lowercase(),
             )
         }
+        return files to rawPaths
     }
 
     fun createFolder(userRoot: String, parentRelativePath: String, folderName: String) {
