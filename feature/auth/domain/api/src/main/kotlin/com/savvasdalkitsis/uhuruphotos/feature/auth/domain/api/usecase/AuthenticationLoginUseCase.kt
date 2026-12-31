@@ -28,4 +28,6 @@ interface AuthenticationLoginUseCase {
     suspend fun logOut()
 
     suspend fun loadSavedCredentials(): Credentials?
+
+    suspend fun saveCredentials(credentials: Credentials)
 }

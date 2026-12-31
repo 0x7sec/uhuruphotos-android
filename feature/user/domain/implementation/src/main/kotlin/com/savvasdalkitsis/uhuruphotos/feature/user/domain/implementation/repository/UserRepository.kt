@@ -105,6 +105,7 @@ internal class UserRepository @Inject constructor(
             .andThen { response ->
                 val user = persistUser(response.toUser())
                 refreshSessionAfterPasswordChange(user.username, newPassword)
+                Ok(Unit)
             }
     }
 
@@ -139,8 +140,12 @@ internal class UserRepository @Inject constructor(
         val saved = authenticationLoginUseCase.loadSavedCredentials()
         val loginUsername = username.ifBlank { saved?.username.orEmpty() }
         if (loginUsername.isBlank()) return Ok(Unit)
+        val credentials = Credentials(loginUsername, newPassword)
+        if (saved != null) {
+            authenticationLoginUseCase.saveCredentials(credentials)
+        }
         return authenticationLoginUseCase.login(
-            credentials = Credentials(loginUsername, newPassword),
+            credentials = credentials,
             rememberCredentials = saved != null,
         ).map { Unit }
     }

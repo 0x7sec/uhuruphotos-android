@@ -95,6 +95,11 @@ class AuthenticationLoginUseCase @Inject constructor(
         }
     }
 
+    override suspend fun saveCredentials(credentials: Credentials) = with(authenticationRepository) {
+        saveUsername(credentials.username)
+        savePassword(credentials.password)
+    }
+
     private fun AuthenticationRepository.clearCredentials() {
         clearUsername()
         clearPassword()

@@ -163,11 +163,13 @@ class UserRepositoryTest {
         coEvery { authUseCase.getUserIdFromToken() } returns Ok("4")
         coEvery { userService.updateUser("4", any()) } returns sampleResponse()
         coEvery { loginUseCase.loadSavedCredentials() } returns Credentials("mukhlasg7", "OldPass1")
+        coEvery { loginUseCase.saveCredentials(any()) } returns Unit
         coEvery { loginUseCase.login(Credentials("mukhlasg7", "NewPass1"), true) } returns Ok(AuthenticatedModel)
 
         val result = repository.changePassword("OldPass1", "NewPass1")
 
         assertTrue(result.isOk)
+        coVerify { loginUseCase.saveCredentials(Credentials("mukhlasg7", "NewPass1")) }
         coVerify {
             userService.updateUser(
                 "4",
@@ -176,6 +178,22 @@ class UserRepositoryTest {
         }
         coVerify { loginUseCase.login(Credentials("mukhlasg7", "NewPass1"), true) }
         coVerify(exactly = 0) { loginUseCase.logOut() }
+    }
+
+    @Test
+    fun `changePassword succeeds when server saved the new password but session refresh fails`() = runTest {
+        coEvery { authUseCase.getUserIdFromToken() } returns Ok("4")
+        coEvery { userService.updateUser("4", any()) } returns sampleResponse()
+        coEvery { loginUseCase.loadSavedCredentials() } returns Credentials("mukhlasg7", "OldPass1")
+        coEvery { loginUseCase.saveCredentials(any()) } returns Unit
+        coEvery { loginUseCase.login(any(), any()) } returns com.github.michaelbull.result.Err(
+            java.io.IOException("offline"),
+        )
+
+        val result = repository.changePassword("OldPass1", "NewPass1")
+
+        assertTrue(result.isOk)
+        coVerify { loginUseCase.saveCredentials(Credentials("mukhlasg7", "NewPass1")) }
     }
 
     @Test
