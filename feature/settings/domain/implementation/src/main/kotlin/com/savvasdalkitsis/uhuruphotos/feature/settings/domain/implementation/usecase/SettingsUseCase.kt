@@ -37,11 +37,11 @@ internal class SettingsUseCase @Inject constructor(
 
     private val lightboxPhotoDiskCacheSize = "imageDiskCacheSize" // cannot change value for backwards compatibility
     private val lightboxPhotoDiskCacheSizeDefault = 500
-    private val lightboxPhotoMemCacheSize = "imageDiskCacheSize"  // cannot change value for backwards compatibility
+    private val lightboxPhotoMemCacheSize = "imageMemCacheSize"
     private val lightboxPhotoMemCacheSizeDefault = 200
     private val thumbnailDiskCacheSize = "thumbnailDiskCacheSize"
     private val thumbnailDiskCacheSizeDefault = 500
-    private val thumbnailMemCacheSize = "thumbnailDiskCacheSize"
+    private val thumbnailMemCacheSize = "thumbnailMemCacheSize"
     private val thumbnailMemCacheSizeDefault = 200
     private val videoDiskCacheSize = "videoDiskCacheSize"
     private val videoDiskCacheSizeDefault = 700
@@ -94,7 +94,7 @@ internal class SettingsUseCase @Inject constructor(
     override fun observeLightboxPhotoMemCacheMaxLimit(): Flow<Int> =
         observeCache(lightboxPhotoMemCacheSize, lightboxPhotoMemCacheSizeDefault)
     override fun observeThumbnailDiskCacheMaxLimit(): Flow<Int> =
-        observeCache(thumbnailDiskCacheSize, thumbnailMemCacheSizeDefault)
+        observeCache(thumbnailDiskCacheSize, thumbnailDiskCacheSizeDefault)
     override fun observeThumbnailMemCacheMaxLimit(): Flow<Int> =
         observeCache(thumbnailMemCacheSize, thumbnailMemCacheSizeDefault)
     override fun observeVideoDiskCacheMaxLimit(): Flow<Int> =
