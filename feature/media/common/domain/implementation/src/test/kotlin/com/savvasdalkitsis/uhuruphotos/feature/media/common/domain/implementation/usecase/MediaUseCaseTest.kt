@@ -32,6 +32,7 @@ import com.savvasdalkitsis.uhuruphotos.foundation.date.api.DateDisplayer
 import com.savvasdalkitsis.uhuruphotos.foundation.date.api.DateParser
 import com.savvasdalkitsis.uhuruphotos.foundation.group.api.model.Group
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -109,6 +110,16 @@ class MediaUseCaseTest {
 
         verify(exactly = 1) { remoteMediaUseCase.trashMediaItem(uuid) }
         verify(exactly = 1) { remoteMediaUseCase.restoreMediaItem(uuid) }
+    }
+
+    @Test
+    fun `favourite toggles downloading media through its remote copy`() = runTest {
+        val hash = MediaItemHashModel(Md5Hash(md5), 1)
+        val downloading = MediaIdModel.DownloadingIdModel(uuid, false, hash)
+
+        underTest.setMediaItemFavourite(downloading, favourite = true)
+
+        coVerify { remoteMediaUseCase.setMediaItemFavourite(uuid, true) }
     }
 
     @Test

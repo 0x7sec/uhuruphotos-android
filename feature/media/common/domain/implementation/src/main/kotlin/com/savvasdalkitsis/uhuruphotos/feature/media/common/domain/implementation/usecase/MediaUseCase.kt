@@ -169,16 +169,7 @@ class MediaUseCase @Inject constructor(
         remoteMediaUseCase.getHiddenMediaSummaries().mapToMediaItems()
 
     override suspend fun setMediaItemFavourite(id: MediaIdModel<*>, favourite: Boolean): SimpleResult =
-        when (id) {
-            is RemoteIdModel -> setRemoteMediaFavourite(id, favourite)
-            is MediaIdModel.GroupIdModel -> {
-                when (val preferred = id.preferRemote) {
-                    is RemoteIdModel -> setRemoteMediaFavourite(preferred, favourite)
-                    else -> Ok(Unit)
-                }
-            }
-            else -> simpleOk
-        }
+        id.findRemote?.let { setRemoteMediaFavourite(it, favourite) } ?: simpleOk
 
     private suspend fun setRemoteMediaFavourite(
         id: RemoteIdModel,
