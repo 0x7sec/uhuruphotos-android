@@ -61,6 +61,12 @@ data class ShowFileActions(val item: FileItemState?) : FilesAction() {
     }
 }
 
+data class ShowFileDetails(val item: FileItemState?) : FilesAction() {
+    override fun FilesActionsContext.handle(state: FilesState): Flow<Mutation<FilesState>> = flow {
+        emit(FilesMutation.SetDetailsTarget(item))
+    }
+}
+
 data class ShowRenameDialog(val item: FileItemState?) : FilesAction() {
     override fun FilesActionsContext.handle(state: FilesState): Flow<Mutation<FilesState>> = flow {
         emit(FilesMutation.SetRenameTarget(item))

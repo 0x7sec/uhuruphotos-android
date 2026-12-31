@@ -523,6 +523,13 @@
         <item quantity="other">%1$d files</item>
     </plurals>
     <string name="upload_to_up_files">Upload to UP Files</string>
+    <string name="file_detail_type">Type</string>
+    <string name="file_detail_folder">Folder</string>
+    <string name="file_detail_file">File</string>
+    <string name="file_detail_items">Items</string>
+    <string name="file_detail_modified">Modified</string>
+    <string name="file_detail_path">Path</string>
+    <string name="file_detail_bytes">%1$s (%2$s bytes)</string>
     <string name="upload_folder">Upload folder</string>
     <string name="choose_folder">Choose folder</string>
     <string name="select_folder">Select folder</string>

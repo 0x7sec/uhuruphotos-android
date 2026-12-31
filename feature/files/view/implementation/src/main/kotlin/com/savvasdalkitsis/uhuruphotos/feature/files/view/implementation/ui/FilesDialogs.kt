@@ -47,6 +47,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.ac
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ShowCreateFolder
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ShowDeleteDialog
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ShowFileActions
+import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ShowFileDetails
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ShowRenameDialog
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ToggleFabMenu
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.ui.state.FileItemState
@@ -60,12 +61,14 @@ import uhuruphotos_android.foundation.icons.api.generated.resources.ic_cloud_upl
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_delete
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_edit
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_folder
+import uhuruphotos_android.foundation.icons.api.generated.resources.ic_info
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_share
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.cancel
 import uhuruphotos_android.foundation.strings.api.generated.resources.create
 import uhuruphotos_android.foundation.strings.api.generated.resources.delete
 import uhuruphotos_android.foundation.strings.api.generated.resources.delete_file_confirmation
+import uhuruphotos_android.foundation.strings.api.generated.resources.details
 import uhuruphotos_android.foundation.strings.api.generated.resources.download
 import uhuruphotos_android.foundation.strings.api.generated.resources.folder_name
 import uhuruphotos_android.foundation.strings.api.generated.resources.new_folder
@@ -100,6 +103,12 @@ internal fun FilesDialogs(
     }
     state.selectedForActions?.let { item ->
         FileActionsDialog(item, state.canMove, state.canDelete, action)
+    }
+    state.detailsTarget?.let { item ->
+        FileDetailsDialog(
+            item = item,
+            onDismiss = { action(ShowFileDetails(null)) },
+        )
     }
     state.renameTarget?.let { item ->
         NameInputDialog(
@@ -183,6 +192,9 @@ private fun FileActionsDialog(
                     ActionDialogRow(drawable.ic_delete, stringResource(string.delete)) {
                         action(ShowDeleteDialog(item))
                     }
+                }
+                ActionDialogRow(drawable.ic_info, stringResource(string.details)) {
+                    action(ShowFileDetails(item))
                 }
             }
         },

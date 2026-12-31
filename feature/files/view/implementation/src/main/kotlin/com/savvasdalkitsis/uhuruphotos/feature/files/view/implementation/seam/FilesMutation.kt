@@ -109,6 +109,10 @@ sealed class FilesMutation(
         it.copy(selectedForActions = item)
     })
 
+    data class SetDetailsTarget(val item: FileItemState?) : FilesMutation({
+        it.copy(detailsTarget = item, selectedForActions = null)
+    })
+
     data class SetShowCreateFolder(val show: Boolean) : FilesMutation({
         it.copy(showCreateFolderDialog = show, showFabMenu = false)
     })

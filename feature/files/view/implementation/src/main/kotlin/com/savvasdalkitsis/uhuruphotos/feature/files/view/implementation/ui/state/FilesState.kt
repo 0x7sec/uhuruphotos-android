@@ -70,6 +70,7 @@ data class FilesState(
     val searchQuery: String = "",
     val activeUploads: ImmutableList<FileUploadItemState> = persistentListOf(),
     val selectedForActions: FileItemState? = null,
+    val detailsTarget: FileItemState? = null,
     val showCreateFolderDialog: Boolean = false,
     val renameTarget: FileItemState? = null,
     val deleteTarget: FileItemState? = null,
