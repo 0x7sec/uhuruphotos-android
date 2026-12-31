@@ -20,9 +20,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -65,7 +63,6 @@ internal fun SharedTransitionScope.DiscoverPage(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SharedTransitionScope.DiscoverPage(
     state: DiscoverState,
@@ -76,8 +73,7 @@ private fun SharedTransitionScope.DiscoverPage(
 ) {
     HomeScaffold(
         modifier = Modifier
-            .blurIf(isShowingPopUp)
-            .imeNestedScroll(),
+            .blurIf(isShowingPopUp),
         title = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

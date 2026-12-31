@@ -26,6 +26,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -72,6 +74,7 @@ fun SharedTransitionScope.SearchField(
     latestQuery: String,
     enabled: Boolean = true,
     showSearchIcon: Boolean = true,
+    placeholder: String? = null,
     searchSuggestions: ImmutableList<SearchSuggestion> = persistentListOf(),
     suggestionLeadingContent: ImmutableMap<String, @Composable SharedTransitionScope.(SearchSuggestion) -> Unit> = persistentMapOf(),
     suggestionTrailingContent: ImmutableMap<String, @Composable (SearchSuggestion) -> Unit> = persistentMapOf(),
@@ -105,11 +108,11 @@ fun SharedTransitionScope.SearchField(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(12.dp)
-            .clip(MaterialTheme.shapes.large)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         val fieldModifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
             .focusRequester(focusRequester)
             .onFocusChanged { focusState ->
                 isFocused = focusState.hasFocus
@@ -146,7 +149,7 @@ fun SharedTransitionScope.SearchField(
                 imeAction = ImeAction.Search,
             ),
             keyboardActions = KeyboardActions(onSearch = { submitQuery() }),
-            placeholder = { Text(stringResource(string.search_for_something)) },
+            placeholder = { Text(placeholder ?: stringResource(string.search_for_something)) },
             value = query,
             onValueChange = ::changeQuery,
         )
@@ -160,14 +163,11 @@ fun SharedTransitionScope.SearchField(
         val heightShort = LocalWindowSize.current.heightSizeClass == WindowHeightSizeClass.Compact
         val showSuggestions = !heightShort && enabled && isFocused && !suggestionsDismissed && searchSuggestions.isNotEmpty()
         if (showSuggestions) {
+            Spacer(modifier = Modifier.height(6.dp))
             SearchSuggestions(
                 suggestions = searchSuggestions,
                 leadingContent = suggestionLeadingContent,
                 trailingContent = suggestionTrailingContent,
-                onDismiss = {
-                    suggestionsDismissed = true
-                    focusManager.clearFocus()
-                },
             ) { suggestion ->
                 changeQuery(suggestion.filterable)
                 suggestionsDismissed = true

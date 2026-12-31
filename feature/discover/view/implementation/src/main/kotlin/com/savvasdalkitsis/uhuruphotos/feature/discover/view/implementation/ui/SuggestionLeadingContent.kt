@@ -117,15 +117,15 @@ fun suggestionLeadingContent(
                 )
                 Box(
                     modifier = Modifier
-                        .padding(2.dp)
+                        .padding(1.dp)
                         .align(Alignment.TopEnd)
                 ) {
                     UhuruIcon(
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(12.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(2.dp),
+                            .padding(1.dp),
                         icon = drawable.ic_creation,
                     )
                 }

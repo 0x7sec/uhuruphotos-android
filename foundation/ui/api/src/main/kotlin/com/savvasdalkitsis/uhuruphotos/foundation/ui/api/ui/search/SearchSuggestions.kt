@@ -21,9 +21,8 @@ import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -33,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
@@ -43,46 +41,42 @@ internal fun SearchSuggestions(
     suggestions: ImmutableList<SearchSuggestion>,
     leadingContent: ImmutableMap<String, @Composable SharedTransitionScope.(SearchSuggestion) -> Unit> = persistentMapOf(),
     trailingContent: ImmutableMap<String, @Composable (SearchSuggestion) -> Unit> = persistentMapOf(),
-    onDismiss: () -> Unit = {},
     onSearchAction: (SearchSuggestion) -> Unit,
 ) {
-    Popup(onDismissRequest = onDismiss) {
-        SharedTransitionLayout {
-            Card(
+    SharedTransitionLayout {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large),
+            shape = CardDefaults.elevatedShape,
+            colors = CardDefaults.elevatedCardColors(),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+        ) {
+            val height = when (LocalConfiguration.current.orientation) {
+                ORIENTATION_LANDSCAPE -> 96.dp
+                else -> 160.dp
+            }
+            val uniqueSuggestions = suggestions.distinctBy { it.type to it.filterable }
+            LazyColumn(
                 modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(MaterialTheme.shapes.large),
-                shape = CardDefaults.elevatedShape,
-                colors = CardDefaults.elevatedCardColors(),
-                elevation = CardDefaults.elevatedCardElevation(),
+                    .fillMaxWidth()
+                    .heightIn(max = height)
             ) {
-                val height = when (LocalConfiguration.current.orientation) {
-                    ORIENTATION_LANDSCAPE -> 120.dp
-                    else -> 320.dp
-                }
-                val uniqueSuggestions = suggestions.distinctBy { it.type to it.filterable }
-                LazyColumn(
-                    modifier = Modifier
-                        .heightIn(max = height)
-                        .animateContentSize()
-                ) {
-                    for (suggestion in uniqueSuggestions) {
-                        item(
-                            key = "${suggestion.type}:${suggestion.filterable}",
-                            contentType = "${suggestion.type}SearchSuggestion",
-                        ) {
-                            Suggestion(
-                                modifier = Modifier.animateItem(),
-                                text = suggestion.filterable,
-                                onClick = { onSearchAction(suggestion) },
-                                leadingContent = {
-                                    leadingContent[suggestion.type]?.invoke(this, suggestion)
-                                },
-                                trailingContent = {
-                                    trailingContent[suggestion.type]?.invoke(suggestion)
-                                }
-                            )
-                        }
+                for (suggestion in uniqueSuggestions) {
+                    item(
+                        key = "${suggestion.type}:${suggestion.filterable}",
+                        contentType = "${suggestion.type}SearchSuggestion",
+                    ) {
+                        Suggestion(
+                            text = suggestion.filterable,
+                            onClick = { onSearchAction(suggestion) },
+                            leadingContent = {
+                                leadingContent[suggestion.type]?.invoke(this, suggestion)
+                            },
+                            trailingContent = {
+                                trailingContent[suggestion.type]?.invoke(suggestion)
+                            }
+                        )
                     }
                 }
             }

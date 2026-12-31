@@ -15,7 +15,10 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.DiscoverAction
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.RemoveFromRecentSearches
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.RecentSearchSuggestionState
@@ -28,6 +31,8 @@ import uhuruphotos_android.foundation.icons.api.generated.resources.ic_clear
 fun suggestionTrailingContent(action: (DiscoverAction) -> Unit) = persistentMapOf<String, @Composable (SearchSuggestion) -> Unit>(
     RecentSearchSuggestionState.TYPE to {
         UhuruActionIcon(
+            modifier = Modifier.size(32.dp),
+            iconModifier = Modifier.size(18.dp),
             onClick = { action(RemoveFromRecentSearches(it.filterable)) },
             icon = drawable.ic_clear
         )

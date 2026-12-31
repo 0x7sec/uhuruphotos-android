@@ -23,19 +23,28 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.foundation.theme.api.window.LocalWindowSize
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.PreviewContextConfigurationEffect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +87,53 @@ class SearchFieldTest {
         composeRule.onNodeWithText("vacation").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Search icon").performClick()
         assertEquals(emptyList<String>(), submitted)
+    }
+
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    @Test
+    fun `keeps focus and renders compact suggestions below text field while typing`() {
+        val allSuggestions = listOf("Pakistan", "Paris", "2025", "woman", "skirt").map { FakeSuggestion(it) }
+        var filtered by mutableStateOf(allSuggestions)
+
+        composeRule.setContent {
+            ComposeResourcesContext()
+            CompositionLocalProvider(
+                LocalWindowSize provides WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+            ) {
+                SharedTransitionLayout {
+                    SearchField(
+                        queryCacheKey = "k",
+                        latestQuery = "",
+                        autoFocus = true,
+                        searchSuggestions = filtered.toImmutableList(),
+                        onNewQuery = { q ->
+                            filtered = if (q.isBlank()) allSuggestions else allSuggestions.filter {
+                                it.filterable.contains(q, ignoreCase = true)
+                            }
+                        },
+                        onSearchFor = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val fieldNode = composeRule.onNode(hasSetTextAction())
+        fieldNode.assertIsFocused()
+
+        val fieldBounds = fieldNode.getUnclippedBoundsInRoot()
+        val firstSuggestionBounds = composeRule.onNodeWithText("Pakistan").getUnclippedBoundsInRoot()
+        assertTrue(firstSuggestionBounds.top >= fieldBounds.bottom)
+
+        fieldNode.performTextInput("p")
+        composeRule.waitForIdle()
+        fieldNode.assertIsFocused()
+
+        fieldNode.performTextInput("a")
+        composeRule.waitForIdle()
+        fieldNode.assertIsFocused()
+        composeRule.onNodeWithText("Pakistan").assertIsDisplayed()
+        composeRule.onNodeWithText("Paris").assertIsDisplayed()
     }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
