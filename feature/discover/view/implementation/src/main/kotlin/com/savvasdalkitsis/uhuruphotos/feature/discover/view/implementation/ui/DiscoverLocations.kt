@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,18 +73,27 @@ fun SharedTransitionScope.DiscoverLocations(
                 .clip(MaterialTheme.shapes.large)
                 .clickable { action(LoadHeatMap) },
         ) {
-            MapView(
-                modifier = Modifier
-                    .fillMaxSize(),
-                mapViewState = rememberMapViewState(
-                    initialPosition = state.mapViewport.center,
-                    initialZoom = state.mapViewport.zoom,
-                ),
-                contentPadding = remember {
-                    PaddingValues(bottom = 24.dp)
-                },
-                onMapClick = { action(LoadHeatMap) },
-            )
+            val viewport = state.mapViewport
+            if (viewport != null) {
+                val mapViewState = rememberMapViewState(
+                    initialPosition = viewport.center,
+                    initialZoom = viewport.zoom,
+                )
+                LaunchedEffect(mapViewState, viewport.center) {
+                    mapViewState.centerToLocation(viewport.center)
+                }
+                MapView(
+                    modifier = Modifier
+                        .fillMaxSize(),
+                    mapViewState = mapViewState,
+                    contentPadding = remember {
+                        PaddingValues(bottom = 24.dp)
+                    },
+                    onMapClick = { action(LoadHeatMap) },
+                ) {
+                    HeatMap(state.mapPoints, state.mapPoints)
+                }
+            }
             Box(modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.2f))

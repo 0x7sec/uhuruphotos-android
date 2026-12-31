@@ -5,6 +5,9 @@ plugins {
 
 android {
     namespace 'com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation'
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -61,6 +64,15 @@ dependencies {
     )
     debugImplementation(
             libs.androidx.compose.ui.tooling,
+    )
+    testImplementation(
+            libs.androidx.compose.foundation,
+            libs.androidx.compose.material.windowsize,
+            libs.androidx.navigation3.ui,
+            libs.bundles.test,
+            libs.bundles.ui.test,
+            project(":foundation:image:api"),
+            project(":foundation:theme:api"),
     )
     ksp libs.autodagger.ksp
     ksp libs.moshi.ksp

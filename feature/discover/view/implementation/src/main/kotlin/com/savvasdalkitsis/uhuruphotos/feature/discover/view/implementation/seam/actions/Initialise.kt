@@ -18,7 +18,12 @@ package com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.sea
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.people.People
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverActionsContext
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation
+import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ChangeMapPoints
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ChangeMapViewport
+import com.savvasdalkitsis.uhuruphotos.feature.feed.domain.api.model.FeedFetchTypeModel
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.Locations.TRAFALGAR_SQUARE
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.LatLon
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.Viewport
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.DisableSearch
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.EnableSearch
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.HideSuggestions
@@ -65,8 +70,22 @@ data object Initialise : DiscoverAction() {
         showSearchSuggestions()
     )
 
-    private fun DiscoverActionsContext.showHeatMap() = heatMapUseCase.observeViewport()
-        .map(::ChangeMapViewport)
+    private fun DiscoverActionsContext.showHeatMap() = combine(
+        heatMapUseCase.observeViewport(),
+        feedUseCase.observeFeed(FeedFetchTypeModel.ALL)
+            .map { collections ->
+                collections.flatMap { it.mediaItems }
+                    .mapNotNull { item -> item.latLng?.let { (lat, lon) -> LatLon(lat, lon) } }
+            }
+            .distinctUntilChanged(),
+    ) { savedViewport, points ->
+        val effectiveViewport = if (savedViewport.center == TRAFALGAR_SQUARE.center && points.isNotEmpty()) {
+            Viewport(points.first(), 8f)
+        } else {
+            savedViewport
+        }
+        ChangeMapViewport(effectiveViewport) andThen ChangeMapPoints(points)
+    }
 
     private fun DiscoverActionsContext.showSearchSuggestions() = welcomeUseCase.flow(
         withRemoteAccess = merge(

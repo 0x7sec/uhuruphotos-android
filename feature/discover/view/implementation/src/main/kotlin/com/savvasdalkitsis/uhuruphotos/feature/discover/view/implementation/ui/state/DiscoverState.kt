@@ -19,7 +19,7 @@ import androidx.compose.runtime.Immutable
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.CollageDisplayState
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.PredefinedCollageDisplayState
 import com.savvasdalkitsis.uhuruphotos.feature.people.view.api.ui.state.PersonState
-import com.savvasdalkitsis.uhuruphotos.foundation.map.api.Locations.TRAFALGAR_SQUARE
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.LatLon
 import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.Viewport
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.search.SearchSuggestion
 import kotlinx.collections.immutable.ImmutableList
@@ -39,5 +39,6 @@ data class DiscoverState(
     val searchSuggestions: ImmutableList<SearchSuggestion> = persistentListOf(),
     val latestQuery: String = "",
     val queryCacheKey: String = "",
-    val mapViewport: Viewport = TRAFALGAR_SQUARE,
+    val mapViewport: Viewport? = null,
+    val mapPoints: ImmutableList<LatLon> = persistentListOf(),
 )

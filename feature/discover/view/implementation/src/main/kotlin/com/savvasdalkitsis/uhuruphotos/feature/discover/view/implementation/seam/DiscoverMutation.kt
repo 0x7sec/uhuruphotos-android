@@ -18,6 +18,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.sea
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.CollageDisplayState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.DiscoverState
 import com.savvasdalkitsis.uhuruphotos.feature.people.view.api.ui.state.PersonState
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.LatLon
 import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.Viewport
 import com.savvasdalkitsis.uhuruphotos.foundation.seam.api.Mutation
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.search.SearchSuggestion
@@ -94,5 +95,9 @@ sealed class DiscoverMutation(
 
     data class ChangeMapViewport(val viewport: Viewport) : DiscoverMutation({
         it.copy(mapViewport = viewport)
+    })
+
+    data class ChangeMapPoints(val points: List<LatLon>) : DiscoverMutation({
+        it.copy(mapPoints = points.toImmutableList())
     })
 }
