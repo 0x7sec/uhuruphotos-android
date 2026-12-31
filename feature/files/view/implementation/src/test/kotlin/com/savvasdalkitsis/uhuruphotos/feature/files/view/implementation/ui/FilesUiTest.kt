@@ -275,4 +275,22 @@ class FilesUiTest {
         composeRule.onNodeWithText("my file").assertIsDisplayed()
         assertTrue(UpdateSearchQuery("my file") in actions)
     }
+
+    @Test
+    fun `leaving Files screen resets and closes active search`() {
+        val actions = mutableListOf<FilesAction>()
+        render(
+            state = FilesState(
+                isLoading = false,
+                availability = FilesAvailabilityState.AVAILABLE,
+                userRoot = "/files/u/alice/",
+                searchActive = true,
+                searchQuery = "test",
+            ),
+            onAction = actions::add,
+        )
+
+        scenario.close()
+        assertTrue(ToggleSearch(false) in actions)
+    }
 }

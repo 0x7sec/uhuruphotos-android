@@ -44,10 +44,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,6 +130,7 @@ internal fun FilesScreen(
     BackHandler(enabled = state.searchActive || state.currentPath.isNotEmpty()) {
         action(NavigateUp)
     }
+    ResetSearchOnExit(state.searchActive, action)
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
@@ -193,22 +196,23 @@ internal fun FilesScreen(
 }
 
 @Composable
-private fun FilesTopBarTitle(
-    state: FilesState,
-    action: (FilesAction) -> Unit,
-) {
+private fun ResetSearchOnExit(searchActive: Boolean, action: (FilesAction) -> Unit) {
+    val latestSearchActive by rememberUpdatedState(searchActive)
+    val latestAction by rememberUpdatedState(action)
+    DisposableEffect(Unit) {
+        onDispose { if (latestSearchActive) latestAction(ToggleSearch(false)) }
+    }
+}
+
+@Composable
+private fun FilesTopBarTitle(state: FilesState, action: (FilesAction) -> Unit) {
     if (state.searchActive) {
         var query by remember { mutableStateOf(state.searchQuery) }
         val focusRequester = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            focusRequester.requestFocus()
-        }
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
         TextField(
             value = query,
-            onValueChange = { updated ->
-                query = updated
-                action(UpdateSearchQuery(updated))
-            },
+            onValueChange = { updated -> query = updated; action(UpdateSearchQuery(updated)) },
             placeholder = { Text(stringResource(string.search_files)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -218,9 +222,7 @@ private fun FilesTopBarTitle(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focusRequester),
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
         )
     } else {
         Row(

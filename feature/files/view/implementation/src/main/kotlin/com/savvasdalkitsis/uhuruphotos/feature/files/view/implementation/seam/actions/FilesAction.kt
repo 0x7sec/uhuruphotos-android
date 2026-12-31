@@ -152,6 +152,12 @@ internal suspend fun FilesActionsContext.loadInitialInto(
     collector: FlowCollector<Mutation<FilesState>>,
     state: FilesState,
 ) {
+    if (state.searchActive) {
+        searchSequence.incrementAndGet()
+        lastSearchedQuery = ""
+        activeSearching = false
+        collector.emit(FilesMutation.SetSearchMode(false))
+    }
     when (val status = filesUseCase.checkStatus()) {
         is FilesStatusModel.Available -> {
             collector.emit(FilesMutation.SetAvailability(FilesAvailabilityState.AVAILABLE, status.userRoot))

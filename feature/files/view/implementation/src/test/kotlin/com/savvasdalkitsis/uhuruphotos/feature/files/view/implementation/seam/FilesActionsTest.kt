@@ -113,13 +113,15 @@ class FilesActionsTest {
             listOf(FileUploadTaskModel("1", "a.pdf", "", 0.5f, FileUploadTaskStatus.UPLOADING))
         )
 
-        val state = reduce(FilesState(), Load)
+        val state = reduce(FilesState(searchActive = true, searchQuery = "old"), Load)
 
         assertEquals(FilesAvailabilityState.AVAILABLE, state.availability)
         assertEquals("/files/u/alice/", state.userRoot)
         assertEquals(listOf("Docs", "notes.txt"), state.entries.map { it.name })
         assertEquals(1, state.activeUploads.size)
         assertTrue(state.canWrite)
+        assertFalse(state.searchActive)
+        assertEquals("", state.searchQuery)
     }
 
     @Test
