@@ -30,7 +30,7 @@ data class ChangedToPage(val page: Int) : LightboxAction() {
         if (state.media.isNotEmpty()) {
             val page = page.coerceAtMost(state.media.size - 1)
             currentMediaId.emit(state.media[page].id)
-            if (state.ocrOverlayActive || state.showOcrTextSheet || state.selectedOcrBlockIds.isNotEmpty()) {
+            if (state.ocrOverlayActive || state.showOcrTextSheet || state.ocrSelectionRange != null) {
                 emit(ResetOcrState)
             }
         }

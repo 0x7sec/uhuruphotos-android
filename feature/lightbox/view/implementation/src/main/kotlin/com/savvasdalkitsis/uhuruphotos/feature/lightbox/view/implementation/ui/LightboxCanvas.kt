@@ -94,6 +94,7 @@ fun SharedTransitionScope.LightboxCanvas(
                     scope = this@LightboxCanvas,
                     action = action,
                     state = state,
+                    topInset = contentPadding.calculateTopPadding(),
                     bottomInset = contentPadding.calculateBottomPadding(),
                 )
             }

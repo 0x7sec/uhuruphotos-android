@@ -22,9 +22,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentSetOf
 import org.jetbrains.compose.resources.StringResource
 
 @Immutable
@@ -47,7 +45,7 @@ data class LightboxState(
     val showRestoreButton: Boolean = false,
     val missingPermissions: ImmutableList<String> = persistentListOf(),
     val ocrOverlayActive: Boolean = false,
-    val selectedOcrBlockIds: ImmutableSet<Int> = persistentSetOf(),
+    val ocrSelectionRange: LightboxOcrSelectionRangeState? = null,
     val showOcrTextSheet: Boolean = false,
 ) {
     val currentIndex: Int = _currentIndex.coerceAtMost(media.size - 1).coerceAtLeast(0)

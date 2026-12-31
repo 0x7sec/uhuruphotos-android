@@ -18,11 +18,10 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.sea
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxActionsContext
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.SetOcrOverlayActive
-import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.SetSelectedOcrBlocks
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.SetOcrSelectionRange
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.SetShowOcrTextSheet
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrSelectionRangeState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
-import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -49,32 +48,29 @@ data object ExitOcrOverlay : LightboxAction() {
         flowOf(SetOcrOverlayActive(false))
 }
 
-data class ToggleOcrBlockSelection(val blockId: Int) : LightboxAction() {
+data class SelectOcrRange(val range: LightboxOcrSelectionRangeState?) : LightboxAction() {
 
     override fun LightboxActionsContext.handle(state: LightboxState): Flow<LightboxMutation> {
-        val current = state.selectedOcrBlockIds
-        val updated = if (blockId in current) current - blockId else current + blockId
-        return flowOf(SetSelectedOcrBlocks(updated.toImmutableSet()))
+        val normalized = if (range == null || state.media.isEmpty()) {
+            null
+        } else {
+            state.currentMediaItem.details.ocr?.normalize(range)?.takeUnless { it.isEmpty }
+        }
+        return flowOf(SetOcrSelectionRange(normalized))
     }
 }
 
-data class SelectOcrBlocks(val blockIds: Set<Int>) : LightboxAction() {
-
-    override fun LightboxActionsContext.handle(state: LightboxState): Flow<LightboxMutation> =
-        flowOf(SetSelectedOcrBlocks(blockIds.toImmutableSet()))
-}
-
-data object ToggleSelectAllOcrBlocks : LightboxAction() {
+data object ToggleSelectAllOcrText : LightboxAction() {
 
     override fun LightboxActionsContext.handle(state: LightboxState): Flow<LightboxMutation> {
         if (state.media.isEmpty()) return flowOf()
-        val allIds = state.currentMediaItem.details.ocr?.blocks?.map { it.id }?.toSet().orEmpty()
-        val updated = if (allIds.isNotEmpty() && state.selectedOcrBlockIds.containsAll(allIds)) {
-            persistentSetOf()
+        val ocr = state.currentMediaItem.details.ocr ?: return flowOf()
+        val updated = if (ocr.isFullSelection(state.ocrSelectionRange)) {
+            null
         } else {
-            allIds.toImmutableSet()
+            ocr.fullSelectionRange()
         }
-        return flowOf(SetSelectedOcrBlocks(updated))
+        return flowOf(SetOcrSelectionRange(updated))
     }
 }
 
@@ -124,6 +120,6 @@ private fun resolveOcrText(state: LightboxState, explicitText: String?): String 
     if (!explicitText.isNullOrBlank()) return explicitText
     if (state.media.isEmpty()) return ""
     return state.currentMediaItem.details.ocr
-        ?.textForSelection(state.selectedOcrBlockIds)
+        ?.textForRange(state.ocrSelectionRange)
         .orEmpty()
 }

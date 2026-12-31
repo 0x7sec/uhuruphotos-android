@@ -42,7 +42,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ShareOcrText
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ShowOcrTextSheet
-import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleSelectAllOcrBlocks
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleSelectAllOcrText
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -58,18 +58,16 @@ import uhuruphotos_android.foundation.strings.api.generated.resources.clear_sele
 import uhuruphotos_android.foundation.strings.api.generated.resources.copy_all
 import uhuruphotos_android.foundation.strings.api.generated.resources.copy_text
 import uhuruphotos_android.foundation.strings.api.generated.resources.done
-import uhuruphotos_android.foundation.strings.api.generated.resources.ocr_selected_count
 import uhuruphotos_android.foundation.strings.api.generated.resources.select_all
 import uhuruphotos_android.foundation.strings.api.generated.resources.share
 
 @Composable
 internal fun LightboxOcrActionBar(
-    selectedCount: Int,
-    totalBlocks: Int,
+    hasSelection: Boolean,
+    isFullSelection: Boolean,
     action: (LightboxAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val allSelected = totalBlocks > 0 && selectedCount >= totalBlocks
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -90,14 +88,13 @@ internal fun LightboxOcrActionBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 OcrCopyPrimaryButton(
-                    selectedCount = selectedCount,
-                    totalBlocks = totalBlocks,
+                    hasSelection = hasSelection,
                     onClick = { action(CopyOcrText()) },
                 )
                 OcrBarChip(
                     icon = drawable.ic_select_all,
-                    label = stringResource(if (allSelected) string.clear_selection else string.select_all),
-                    onClick = { action(ToggleSelectAllOcrBlocks) },
+                    label = stringResource(if (isFullSelection) string.clear_selection else string.select_all),
+                    onClick = { action(ToggleSelectAllOcrText) },
                 )
                 OcrBarChip(
                     icon = drawable.ic_share,
@@ -121,15 +118,10 @@ internal fun LightboxOcrActionBar(
 
 @Composable
 private fun OcrCopyPrimaryButton(
-    selectedCount: Int,
-    totalBlocks: Int,
+    hasSelection: Boolean,
     onClick: () -> Unit,
 ) {
-    val copyLabel = if (selectedCount > 0) {
-        "${stringResource(string.copy_text)} (${stringResource(string.ocr_selected_count, selectedCount, totalBlocks)})"
-    } else {
-        stringResource(string.copy_all)
-    }
+    val copyLabel = stringResource(if (hasSelection) string.copy_text else string.copy_all)
     Button(
         onClick = onClick,
         shape = RoundedCornerShape(50),

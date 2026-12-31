@@ -35,8 +35,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.auth.view.api.navigation.LocalSer
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ExitOcrOverlay
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.FullMediaDataLoaded
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
-import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.SelectOcrBlocks
-import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleOcrBlockSelection
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.SelectOcrRange
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleOcrOverlay
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleUI
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.ocr.LightboxOcrOverlay
@@ -46,7 +45,6 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.s
 import com.savvasdalkitsis.uhuruphotos.foundation.image.api.ui.FullSizeImage
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.recomposeHighlighter
 import com.savvasdalkitsis.uhuruphotos.foundation.video.api.ui.Video
-import kotlinx.collections.immutable.persistentListOf
 import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.zoomable
@@ -62,6 +60,7 @@ internal fun BoxScope.LightboxCanvasContent(
     scope: SharedTransitionScope,
     action: (LightboxAction) -> Unit,
     state: LightboxState = LightboxState(),
+    topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
 ) = with(scope) {
     val serverUrl = LocalServerUrl.current
@@ -105,12 +104,12 @@ internal fun BoxScope.LightboxCanvasContent(
             )
             LightboxOcrOverlay(
                 visible = play && state.ocrOverlayActive && mediaItem.hasOcrBlocks,
-                blocks = mediaItem.details.ocr?.blocks ?: persistentListOf(),
-                selectedBlockIds = state.selectedOcrBlockIds,
+                ocr = mediaItem.details.ocr,
+                selectionRange = state.ocrSelectionRange,
                 zoomableState = zoomableState,
-                onToggleBlock = { action(ToggleOcrBlockSelection(it)) },
-                onSelectBlocks = { action(SelectOcrBlocks(it)) },
+                onSelectRange = { action(SelectOcrRange(it)) },
                 onExitOverlay = { action(ExitOcrOverlay) },
+                topInset = topInset,
             )
             LightboxOcrPill(
                 visible = play && mediaItem.hasOcrText && state.showUI && state.showActionsOverlay && !state.ocrOverlayActive,

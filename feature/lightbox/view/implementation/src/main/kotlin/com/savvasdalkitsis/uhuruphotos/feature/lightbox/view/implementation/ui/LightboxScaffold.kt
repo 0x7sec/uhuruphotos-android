@@ -72,9 +72,10 @@ internal fun SharedTransitionScope.LightboxScaffold(
                     label = "lightboxBottomBar",
                 ) { ocrActive ->
                     if (ocrActive) {
+                        val ocr = mediaItem.details.ocr
                         LightboxOcrActionBar(
-                            selectedCount = state.selectedOcrBlockIds.size,
-                            totalBlocks = mediaItem.details.ocr?.blocks?.size ?: 0,
+                            hasSelection = state.ocrSelectionRange != null && !state.ocrSelectionRange.isEmpty,
+                            isFullSelection = ocr?.isFullSelection(state.ocrSelectionRange) == true,
                             action = action,
                         )
                     } else {

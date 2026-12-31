@@ -37,7 +37,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ShareOcrText
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ShowOcrTextSheet
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleOcrOverlay
-import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleSelectAllOcrBlocks
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleSelectAllOcrText
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.LightboxActionBar
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxDetailsState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrState
@@ -120,7 +120,7 @@ class LightboxOcrControlsTest {
     @Test
     fun `ocr action bar dispatches copy, select all, clear, share, all text, and done`() {
         val actions = mutableListOf<LightboxAction>()
-        render { LightboxOcrActionBar(selectedCount = 0, totalBlocks = 3, action = actions::add) }
+        render { LightboxOcrActionBar(hasSelection = false, isFullSelection = false, action = actions::add) }
 
         composeRule.onNodeWithText("Copy all").performClick()
         composeRule.onNodeWithText("Select all").performClick()
@@ -131,7 +131,7 @@ class LightboxOcrControlsTest {
         assertEquals(
             listOf(
                 CopyOcrText(),
-                ToggleSelectAllOcrBlocks,
+                ToggleSelectAllOcrText,
                 ShareOcrText(),
                 ShowOcrTextSheet,
                 ExitOcrOverlay,
@@ -140,8 +140,8 @@ class LightboxOcrControlsTest {
         )
         scenario.close()
 
-        render { LightboxOcrActionBar(selectedCount = 3, totalBlocks = 3, action = actions::add) }
-        composeRule.onNodeWithText("Copy (3/3)").assertIsDisplayed()
+        render { LightboxOcrActionBar(hasSelection = true, isFullSelection = true, action = actions::add) }
+        composeRule.onNodeWithText("Copy").assertIsDisplayed()
         composeRule.onNodeWithText("Clear").assertIsDisplayed()
     }
 

@@ -16,280 +16,139 @@ limitations under the License.
 package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.ocr
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerEvent
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrBlockState
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrSelectionRangeState
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrState
 import me.saket.telephoto.zoomable.ZoomableState
-import kotlin.math.min
 
 private val ScrimColor = Color.Black.copy(alpha = 0.22f)
-private val UnselectedFillColor = Color.White.copy(alpha = 0.20f)
-private val UnselectedStrokeColor = Color.White.copy(alpha = 0.55f)
 
 internal const val OCR_OVERLAY_TEST_TAG = "lightbox_ocr_overlay"
 
 @Composable
 internal fun LightboxOcrOverlay(
     visible: Boolean,
-    blocks: ImmutableList<LightboxOcrBlockState>,
-    selectedBlockIds: ImmutableSet<Int>,
+    ocr: LightboxOcrState?,
+    selectionRange: LightboxOcrSelectionRangeState?,
     zoomableState: ZoomableState,
-    onToggleBlock: (Int) -> Unit,
-    onSelectBlocks: (Set<Int>) -> Unit,
+    onSelectRange: (LightboxOcrSelectionRangeState?) -> Unit,
     onExitOverlay: () -> Unit,
+    topInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
-    val active = visible && blocks.isNotEmpty()
+    val active = visible && ocr != null && ocr.hasBlocks
     AnimatedVisibility(
         visible = active,
         enter = fadeIn(tween(180)),
         exit = fadeOut(tween(140)),
         modifier = modifier.fillMaxSize(),
     ) {
-        LightboxOcrOverlayCanvas(
-            blocks = blocks,
-            selectedBlockIds = selectedBlockIds,
-            zoomableState = zoomableState,
-            onToggleBlock = onToggleBlock,
-            onSelectBlocks = onSelectBlocks,
-            onExitOverlay = onExitOverlay,
-        )
+        if (ocr != null) {
+            val selectedPreview = remember(ocr, selectionRange) {
+                ocr.selectedSubstringOrNull(selectionRange)
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                LightboxOcrOverlayCanvas(
+                    ocr = ocr,
+                    selectionRange = selectionRange,
+                    zoomableState = zoomableState,
+                    onSelectRange = onSelectRange,
+                    onExitOverlay = onExitOverlay,
+                )
+                LightboxOcrSelectionPreview(
+                    selectedText = selectedPreview,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topInset + 8.dp, start = 16.dp, end = 16.dp),
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun LightboxOcrOverlayCanvas(
-    blocks: ImmutableList<LightboxOcrBlockState>,
-    selectedBlockIds: ImmutableSet<Int>,
+    ocr: LightboxOcrState,
+    selectionRange: LightboxOcrSelectionRangeState?,
     zoomableState: ZoomableState,
-    onToggleBlock: (Int) -> Unit,
-    onSelectBlocks: (Set<Int>) -> Unit,
+    onSelectRange: (LightboxOcrSelectionRangeState?) -> Unit,
     onExitOverlay: () -> Unit,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val touchPaddingPx = with(density) { 10.dp.toPx() }
-    val unselectedStrokePx = with(density) { 1.dp.toPx() }
-    val selectedStrokePx = with(density) { 2.dp.toPx() }
+    val dims = rememberOcrTouchDimensions()
 
-    val currentBlocks by rememberUpdatedState(blocks)
-    val currentSelected by rememberUpdatedState(selectedBlockIds)
-    val currentOnToggle by rememberUpdatedState(onToggleBlock)
-    val currentOnSelect by rememberUpdatedState(onSelectBlocks)
+    val currentOcr by rememberUpdatedState(ocr)
+    val currentRange by rememberUpdatedState(selectionRange)
+    val currentOnSelectRange by rememberUpdatedState(onSelectRange)
     val currentOnExit by rememberUpdatedState(onExitOverlay)
 
     Canvas(
         modifier = Modifier
             .fillMaxSize()
             .testTag(OCR_OVERLAY_TEST_TAG)
-            .pointerInput(zoomableState, touchPaddingPx) {
+            .pointerInput(zoomableState, dims) {
                 awaitEachGesture {
                     handleOcrGesture(
                         boundsProvider = { LightboxOcrGeometry.imageViewportBounds(zoomableState) },
-                        blocksProvider = { currentBlocks },
-                        selectedProvider = { currentSelected },
-                        touchPaddingPx = touchPaddingPx,
+                        ocrProvider = { currentOcr },
+                        rangeProvider = { currentRange },
+                        dims = dims,
                         zoomableState = zoomableState,
                         scope = scope,
                         haptic = haptic,
-                        onToggleBlock = { currentOnToggle(it) },
-                        onSelectBlocks = { currentOnSelect(it) },
+                        onSelectRange = { currentOnSelectRange(it) },
                         onExitOverlay = { currentOnExit() },
                     )
                 }
             },
     ) {
         val bounds = LightboxOcrGeometry.imageViewportBounds(zoomableState)
-        val projected = LightboxOcrGeometry.projectBlocks(blocks, bounds)
+        val projected = LightboxOcrGeometry.projectBlocks(ocr.blocks, bounds)
+        val handles = LightboxOcrTextMetrics.computeHandles(selectionRange, projected, dims.knobOffsetPx)
         drawRect(color = ScrimColor)
-        for (block in projected) {
-            drawOcrBlock(
-                block = block,
-                selected = block.id in selectedBlockIds,
-                primaryColor = primaryColor,
-                unselectedStrokePx = unselectedStrokePx,
-                selectedStrokePx = selectedStrokePx,
+        drawOcrBlocksWithSelection(projected, selectionRange, primaryColor, dims.unselectedStrokePx)
+        drawOcrSelectionHandles(handles, primaryColor, dims.knobRadiusPx, dims.caretWidthPx, dims.handleBorderPx)
+    }
+}
+
+@Composable
+private fun rememberOcrTouchDimensions(): OcrTouchDimensions {
+    val density = LocalDensity.current
+    return remember(density) {
+        with(density) {
+            OcrTouchDimensions(
+                touchPaddingPx = 10.dp.toPx(),
+                knobRadiusPx = 11.dp.toPx(),
+                knobOffsetPx = 13.dp.toPx(),
+                handleHitRadiusPx = 28.dp.toPx(),
+                unselectedStrokePx = 1.dp.toPx(),
+                caretWidthPx = 2.5.dp.toPx(),
+                handleBorderPx = 1.5.dp.toPx(),
             )
         }
-    }
-}
-
-private fun DrawScope.drawOcrBlock(
-    block: ProjectedOcrBlock,
-    selected: Boolean,
-    primaryColor: Color,
-    unselectedStrokePx: Float,
-    selectedStrokePx: Float,
-) {
-    val fillColor = if (selected) primaryColor.copy(alpha = 0.38f) else UnselectedFillColor
-    val strokeColor = if (selected) primaryColor else UnselectedStrokeColor
-    val strokeWidth = if (selected) selectedStrokePx else unselectedStrokePx
-    val radius = min(block.height * 0.22f, 12f)
-    val cornerRadius = CornerRadius(radius, radius)
-    val rectSize = Size(block.width, block.height)
-    rotate(degrees = block.angleDegrees, pivot = block.topLeft) {
-        drawRoundRect(
-            color = fillColor,
-            topLeft = block.topLeft,
-            size = rectSize,
-            cornerRadius = cornerRadius,
-        )
-        drawRoundRect(
-            color = strokeColor,
-            topLeft = block.topLeft,
-            size = rectSize,
-            cornerRadius = cornerRadius,
-            style = Stroke(width = strokeWidth),
-        )
-    }
-}
-
-private suspend fun AwaitPointerEventScope.handleOcrGesture(
-    boundsProvider: () -> Rect,
-    blocksProvider: () -> List<LightboxOcrBlockState>,
-    selectedProvider: () -> Set<Int>,
-    touchPaddingPx: Float,
-    zoomableState: ZoomableState,
-    scope: CoroutineScope,
-    haptic: HapticFeedback,
-    onToggleBlock: (Int) -> Unit,
-    onSelectBlocks: (Set<Int>) -> Unit,
-    onExitOverlay: () -> Unit,
-) {
-    val firstDown = awaitFirstDown(requireUnconsumed = false)
-    val projected = LightboxOcrGeometry.projectBlocks(blocksProvider(), boundsProvider())
-    val dragSelected = selectedProvider().toMutableSet()
-    val touchSlop = viewConfiguration.touchSlop
-    var isMultiTouch = false
-    var isDragging = false
-    var lastPosition = firstDown.position
-
-    while (true) {
-        val event = awaitPointerEvent()
-        val pressed = event.changes.filter(PointerInputChange::pressed)
-        if (pressed.size >= 2) {
-            isMultiTouch = true
-            forwardMultiTouchToZoomable(event, zoomableState, scope)
-            event.changes.forEach(PointerInputChange::consume)
-        } else if (pressed.size == 1 && !isMultiTouch) {
-            val change = pressed.first()
-            val moved = (change.position - firstDown.position).getDistance()
-            if (!isDragging && moved > touchSlop) {
-                isDragging = true
-                applySweepSelection(firstDown.position, change.position, projected, touchPaddingPx, dragSelected, haptic, onSelectBlocks)
-            } else if (isDragging) {
-                applySweepSelection(lastPosition, change.position, projected, touchPaddingPx, dragSelected, haptic, onSelectBlocks)
-            }
-            lastPosition = change.position
-            change.consume()
-        }
-        if (pressed.isEmpty()) break
-    }
-
-    if (!isMultiTouch && !isDragging) {
-        handleOcrTap(
-            position = firstDown.position,
-            projected = projected,
-            selected = selectedProvider(),
-            touchPaddingPx = touchPaddingPx,
-            haptic = haptic,
-            onToggleBlock = onToggleBlock,
-            onSelectBlocks = onSelectBlocks,
-            onExitOverlay = onExitOverlay,
-        )
-    }
-}
-
-private fun forwardMultiTouchToZoomable(
-    event: PointerEvent,
-    zoomableState: ZoomableState,
-    scope: CoroutineScope,
-) {
-    val zoomChange = event.calculateZoom()
-    val panChange = event.calculatePan()
-    val centroid = event.calculateCentroid(useCurrent = true)
-    scope.launch {
-        if (zoomChange != 1f && centroid != Offset.Unspecified) {
-            zoomableState.zoomBy(zoomChange, centroid, SnapSpec())
-        }
-        if (panChange != Offset.Zero) {
-            zoomableState.panBy(panChange, SnapSpec())
-        }
-    }
-}
-
-private fun applySweepSelection(
-    start: Offset,
-    end: Offset,
-    projected: List<ProjectedOcrBlock>,
-    touchPaddingPx: Float,
-    dragSelected: MutableSet<Int>,
-    haptic: HapticFeedback,
-    onSelectBlocks: (Set<Int>) -> Unit,
-) {
-    val hits = LightboxOcrGeometry.blocksHitBySegment(start, end, projected, touchPaddingPx)
-    if (dragSelected.addAll(hits)) {
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onSelectBlocks(dragSelected.toSet())
-    }
-}
-
-private fun handleOcrTap(
-    position: Offset,
-    projected: List<ProjectedOcrBlock>,
-    selected: Set<Int>,
-    touchPaddingPx: Float,
-    haptic: HapticFeedback,
-    onToggleBlock: (Int) -> Unit,
-    onSelectBlocks: (Set<Int>) -> Unit,
-    onExitOverlay: () -> Unit,
-) {
-    val hit = LightboxOcrGeometry.hitTestBlock(position, projected, touchPaddingPx)
-    when {
-        hit != null -> {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onToggleBlock(hit.id)
-        }
-        selected.isNotEmpty() -> onSelectBlocks(emptySet())
-        else -> onExitOverlay()
     }
 }

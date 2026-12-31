@@ -17,13 +17,12 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.sea
 
 import android.content.pm.ResolveInfo
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.domain.api.model.LightboxDetailsModel
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrSelectionRangeState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.SingleMediaItemState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.toLightboxDetailsState
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
 import com.savvasdalkitsis.uhuruphotos.foundation.seam.api.Mutation
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.StringResource
 import kotlin.math.min
@@ -204,13 +203,13 @@ sealed class LightboxMutation(
     data class SetOcrOverlayActive(val active: Boolean) : LightboxMutation({
         it.copy(
             ocrOverlayActive = active,
-            selectedOcrBlockIds = if (active) it.selectedOcrBlockIds else persistentSetOf(),
+            ocrSelectionRange = if (active) it.ocrSelectionRange else null,
             showUI = if (active) true else it.showUI,
         )
     })
 
-    data class SetSelectedOcrBlocks(val blockIds: ImmutableSet<Int>) : LightboxMutation({
-        it.copy(selectedOcrBlockIds = blockIds)
+    data class SetOcrSelectionRange(val range: LightboxOcrSelectionRangeState?) : LightboxMutation({
+        it.copy(ocrSelectionRange = range)
     })
 
     data class SetShowOcrTextSheet(val show: Boolean) : LightboxMutation({
@@ -220,7 +219,7 @@ sealed class LightboxMutation(
     data object ResetOcrState : LightboxMutation({
         it.copy(
             ocrOverlayActive = false,
-            selectedOcrBlockIds = persistentSetOf(),
+            ocrSelectionRange = null,
             showOcrTextSheet = false,
         )
     })
