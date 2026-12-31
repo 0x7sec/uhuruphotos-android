@@ -18,12 +18,15 @@ package com.savvasdalkitsis.uhuruphotos.feature.search.domain.implementation.rep
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions.awaitList
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummaryQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.search.GetSearchResults
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.search.SearchQueries
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.toDbModel
 import com.savvasdalkitsis.uhuruphotos.feature.search.domain.implementation.service.http.SearchService
 import com.savvasdalkitsis.uhuruphotos.feature.search.domain.implementation.service.http.response.toSearchHits
 import com.savvasdalkitsis.uhuruphotos.foundation.group.api.model.Group
 import com.savvasdalkitsis.uhuruphotos.foundation.group.api.model.groupBy
+import com.savvasdalkitsis.uhuruphotos.foundation.http.api.allPages
 import com.savvasdalkitsis.uhuruphotos.foundation.log.api.runCatchingWithLog
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.PlainTextPreferences
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.Preferences
@@ -34,9 +37,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
+private const val SEARCH_CONTAINER_ID = "searchResult"
+
 class SearchRepository @Inject constructor(
     private val searchService: SearchService,
     private val searchQueries: SearchQueries,
+    private val remoteMediaItemSummaryQueries: RemoteMediaItemSummaryQueries,
     @PlainTextPreferences
     private val preferences: Preferences,
 ) {
@@ -47,17 +53,24 @@ class SearchRepository @Inject constructor(
 
     fun observeSearchResults(query: String): Flow<Group<String, GetSearchResults>> =
         searchQueries.getSearchResults(query).asFlow().mapToList(Dispatchers.IO).groupBy(
-            GetSearchResults::date)
+            GetSearchResults::date
+        )
             .distinctUntilChanged()
 
     suspend fun getSearchResults(query: String): Group<String, GetSearchResults> =
         searchQueries.getSearchResults(query).awaitList().groupBy(GetSearchResults::date).let(::Group)
 
     suspend fun refreshSearch(query: String) = runCatchingWithLog {
-        val results = searchService.search(query)
+        val responses = allPages { page ->
+            searchService.search(query, page).let { it.results to it.next }
+        }
+        val hits = responses.flatMap { it.toSearchHits() }
         searchQueries.transaction {
             searchQueries.deleteForQuery(query)
-            for (hit in results.results.flatMap { it.toSearchHits() }) {
+            for (hit in hits) {
+                hit.summary?.let { summary ->
+                    remoteMediaItemSummaryQueries.insertIfMissing(summary.toDbModel(SEARCH_CONTAINER_ID))
+                }
                 searchQueries.addSearchResult(
                     id = null,
                     query = query,
@@ -73,9 +86,12 @@ class SearchRepository @Inject constructor(
         .map { it.toList() }
 
     suspend fun refreshSearchSuggestions() = runCatchingWithLog {
-        preferences.setStringSet(suggestions, searchService.getSearchSuggestions().results
-            .map(String::trim)
-            .toSet()
+        preferences.setStringSet(
+            suggestions,
+            searchService.getSearchSuggestions().results
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+                .toSet()
         )
     }.simple()
 
@@ -83,8 +99,10 @@ class SearchRepository @Inject constructor(
         .map { it.toList() }
 
     fun addSearchToRecentSearches(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return
         val recent = preferences.getStringSet(recentSearches, emptySet())
-        preferences.setStringSet(recentSearches, recent + query)
+        preferences.setStringSet(recentSearches, recent + trimmed)
     }
 
     fun removeFromRecentSearches(query: String) {

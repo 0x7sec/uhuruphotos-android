@@ -39,7 +39,7 @@ class SearchResponseTest {
                 SearchHitModel("a", "2024-05-01", "Berlin"),
                 SearchHitModel("b", "No timestamp", ""),
             ),
-            results.results.flatMap { it.toSearchHits() },
+            results.results.flatMap { it.toSearchHits() }.map { SearchHitModel(it.photoId, it.date, it.location) },
         )
     }
 
@@ -48,7 +48,8 @@ class SearchResponseTest {
         val results = adapter.fromJson(
             """{"results": [
                 {"id": "a", "date": "2024-05-01T10:00:00Z", "location": "Berlin", "type": "image"},
-                {"id": "b", "date": "", "location": "", "type": "image"}
+                {"id": "b", "date": "", "location": "", "type": "image"},
+                {"id": "c", "date": "No timestamp", "location": "", "type": "video", "image_hash": "hash-c", "rating": 5}
             ]}"""
         )!!
 
@@ -56,8 +57,24 @@ class SearchResponseTest {
             listOf(
                 SearchHitModel("a", "2024-05-01", "Berlin"),
                 SearchHitModel("b", "No timestamp", ""),
+                SearchHitModel("c", "No timestamp", ""),
             ),
-            results.results.flatMap { it.toSearchHits() },
+            results.results.flatMap { it.toSearchHits() }.map { SearchHitModel(it.photoId, it.date, it.location) },
+        )
+    }
+
+    @Test
+    fun `reads pagination next cursor and normalizes blank group date`() {
+        val results = adapter.fromJson(
+            """{"next": "https://server/api/photos/searchlist/?search=cat&page=2", "results": [
+                {"date": "", "location": "", "items": [{"id": "a", "date": ""}]}
+            ]}"""
+        )!!
+
+        assertEquals("https://server/api/photos/searchlist/?search=cat&page=2", results.next)
+        assertEquals(
+            listOf(SearchHitModel("a", "No timestamp", "")),
+            results.results.flatMap { it.toSearchHits() }.map { SearchHitModel(it.photoId, it.date, it.location) },
         )
     }
 
@@ -65,7 +82,7 @@ class SearchResponseTest {
     fun `a group without date or an entry without id is tolerated`() {
         assertEquals(
             listOf(SearchHitModel("a", "No timestamp", null)),
-            SearchResponse(items = listOf(summary("a"))).toSearchHits(),
+            SearchResponse(items = listOf(summary("a"))).toSearchHits().map { SearchHitModel(it.photoId, it.date, it.location) },
         )
         assertEquals(emptyList<SearchHitModel>(), SearchResponse().toSearchHits())
         assertEquals(listOf(SearchHitModel("c", "No timestamp", null)), SearchResponse(id = "c").toSearchHits())

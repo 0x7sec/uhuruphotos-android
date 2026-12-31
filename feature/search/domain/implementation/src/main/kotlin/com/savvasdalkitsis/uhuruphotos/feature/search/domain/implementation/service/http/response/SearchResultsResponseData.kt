@@ -21,5 +21,7 @@ import com.squareup.moshi.JsonClass
 @JsonClass(generateAdapter = true)
 data class SearchResultsResponseData(
     @field:Json(name = "results")
-    val results: List<SearchResponse>
+    val results: List<SearchResponse>,
+    @field:Json(name = "next")
+    val next: String? = null,
 )

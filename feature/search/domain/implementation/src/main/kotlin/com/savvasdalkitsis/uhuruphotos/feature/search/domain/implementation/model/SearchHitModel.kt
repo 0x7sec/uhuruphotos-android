@@ -15,8 +15,11 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.search.domain.implementation.model
 
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaItemSummaryResponse
+
 data class SearchHitModel(
     val photoId: String,
     val date: String,
     val location: String?,
+    val summary: RemoteMediaItemSummaryResponse? = null,
 )

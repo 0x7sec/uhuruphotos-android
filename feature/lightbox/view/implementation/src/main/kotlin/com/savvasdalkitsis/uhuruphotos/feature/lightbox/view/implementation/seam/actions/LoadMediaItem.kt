@@ -138,8 +138,7 @@ data class LoadMediaItem(
             collections.find { it.yearsAgo == sequenceDataSource.yearsAgo }?.mediaCollection?.mediaItems
             ?: emptyList()
         }
-        is SearchResultsModel -> searchUseCase.searchFor(sequenceDataSource.query)
-            .mapNotNull { it.getOr(null) }.toMediaItems
+        is SearchResultsModel -> searchUseCase.observeSearchResults(sequenceDataSource.query).toMediaItems
         is PersonResultsModel -> personUseCase.observePersonMedia(sequenceDataSource.personId).toMediaItems
         is AutoAlbumModel -> autoAlbumUseCase.observeAutoAlbum(sequenceDataSource.albumId).toMediaItems
         is UserAlbumModel -> userAlbumUseCase.observeUserAlbum(sequenceDataSource.albumId)

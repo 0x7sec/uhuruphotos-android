@@ -26,6 +26,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.search.domain.implementation.repo
 import com.savvasdalkitsis.uhuruphotos.foundation.coroutines.api.onStartWithResult
 import com.savvasdalkitsis.uhuruphotos.foundation.coroutines.api.safelyOnStartIgnoring
 import com.savvasdalkitsis.uhuruphotos.foundation.group.api.model.mapNotNullValues
+import com.savvasdalkitsis.uhuruphotos.foundation.result.api.SimpleResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -51,7 +52,7 @@ class SearchUseCase @Inject constructor(
             .mapNotNullValues { it.toMediaCollectionSource() })
     }
 
-    override fun searchFor(query: String): Flow<Result<List<MediaCollectionModel>, Throwable>> =
+    override fun observeSearchResults(query: String): Flow<List<MediaCollectionModel>> =
         searchRepository.observeSearchResults(query)
             .distinctUntilChanged()
             .map { groups ->
@@ -60,8 +61,14 @@ class SearchUseCase @Inject constructor(
                 }
             }
             .distinctUntilChanged()
+
+    override suspend fun refreshSearch(query: String): SimpleResult =
+        searchRepository.refreshSearch(query)
+
+    override fun searchFor(query: String): Flow<Result<List<MediaCollectionModel>, Throwable>> =
+        observeSearchResults(query)
             .onStartWithResult {
-                searchRepository.refreshSearch(query)
+                refreshSearch(query)
             }
 
     private fun GetSearchResults.toMediaCollectionSource() = MediaCollectionSourceModel(
@@ -73,9 +80,9 @@ class SearchUseCase @Inject constructor(
         dominantColor = dominantColor,
         aspectRatio = aspectRatio,
         isVideo = isVideo,
-        rating = null,
-        lat = null,
-        lon = null,
+        rating = rating,
+        lat = gpsLat,
+        lon = gpsLon,
     )
 
     override fun getRandomSearchSuggestion(): Flow<String> = getSearchSuggestions()
@@ -84,7 +91,7 @@ class SearchUseCase @Inject constructor(
             flow {
                 if (suggestions.size > 1) {
                     while (currentCoroutineContext().isActive) {
-                        emit(suggestions[r.nextInt(suggestions.size - 1)])
+                        emit(suggestions[r.nextInt(suggestions.size)])
                         delay(3000)
                     }
                 } else if (suggestions.size == 1) {

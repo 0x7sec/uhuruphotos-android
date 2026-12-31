@@ -27,7 +27,10 @@ import javax.inject.Singleton
 interface SearchService {
 
     @GET("/api/photos/searchlist/")
-    suspend fun search(@Query("search") query: String): SearchResultsResponseData
+    suspend fun search(
+        @Query("search") query: String,
+        @Query("page") page: Int = 1,
+    ): SearchResultsResponseData
 
     @GET("/api/searchtermexamples/")
     suspend fun getSearchSuggestions(): SearchSuggestionsResponseData

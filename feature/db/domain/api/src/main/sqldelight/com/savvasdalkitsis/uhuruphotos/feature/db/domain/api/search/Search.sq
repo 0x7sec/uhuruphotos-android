@@ -17,7 +17,10 @@ SELECT
  summary.url AS photoHash,
  summary.dominantColor,
  summary.aspectRatio,
- summary.type
+ summary.type,
+ summary.rating,
+ summary.gpsLat,
+ summary.gpsLon
 FROM search
 LEFT JOIN remoteMediaItemSummary AS summary ON search.photoId = summary.id
 WHERE search.`query` = :query
@@ -25,7 +28,7 @@ GROUP BY photoId
 ORDER BY CASE search.date
   WHEN 'No timestamp' THEN 0
   ELSE search.date END
-DESC;
+DESC, search.id ASC;
 
 addSearchResult:
 INSERT OR REPLACE INTO search VALUES (?, ?, ?, ?, ?);

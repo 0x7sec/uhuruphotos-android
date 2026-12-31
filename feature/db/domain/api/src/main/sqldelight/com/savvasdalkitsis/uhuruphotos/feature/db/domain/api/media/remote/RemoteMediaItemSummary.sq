@@ -42,6 +42,9 @@ DELETE FROM remoteMediaItemSummary WHERE containerId == 'hiddenPhoto';
 insert:
 INSERT OR REPLACE INTO remoteMediaItemSummary VALUES ?;
 
+insertIfMissing:
+INSERT OR IGNORE INTO remoteMediaItemSummary VALUES ?;
+
 deletePhotoSummariesforAlbum:
 DELETE FROM remoteMediaItemSummary WHERE containerId=?;
 

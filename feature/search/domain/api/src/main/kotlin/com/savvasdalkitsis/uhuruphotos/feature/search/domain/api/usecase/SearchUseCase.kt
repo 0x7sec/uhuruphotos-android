@@ -17,10 +17,13 @@ package com.savvasdalkitsis.uhuruphotos.feature.search.domain.api.usecase
 
 import com.github.michaelbull.result.Result
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaCollectionModel
+import com.savvasdalkitsis.uhuruphotos.foundation.result.api.SimpleResult
 import kotlinx.coroutines.flow.Flow
 
 interface SearchUseCase {
     fun searchFor(query: String): Flow<Result<List<MediaCollectionModel>, Throwable>>
+    fun observeSearchResults(query: String): Flow<List<MediaCollectionModel>>
+    suspend fun refreshSearch(query: String): SimpleResult
     suspend fun searchResultsFor(query: String): List<MediaCollectionModel>
     fun getRandomSearchSuggestion(): Flow<String>
     fun getSearchSuggestions(): Flow<List<String>>

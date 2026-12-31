@@ -24,8 +24,28 @@ import com.squareup.moshi.JsonClass
 data class SearchResponse(
     @field:Json(name = "id")
     val id: String? = null,
+    @field:Json(name = "image_hash")
+    val imageHash: String? = null,
+    @field:Json(name = "dominantColor")
+    val dominantColor: String? = null,
+    @field:Json(name = "url")
+    val url: String? = null,
     @field:Json(name = "date")
     val date: String? = null,
+    @field:Json(name = "birthTime")
+    val birthTime: String? = null,
+    @field:Json(name = "aspectRatio")
+    val aspectRatio: Float? = null,
+    @field:Json(name = "type")
+    val type: String? = null,
+    @field:Json(name = "video_length")
+    val videoLength: String? = null,
+    @field:Json(name = "rating")
+    val rating: Int? = null,
+    @field:Json(name = "exif_gps_lat")
+    val lat: String? = null,
+    @field:Json(name = "exif_gps_lon")
+    val lon: String? = null,
     @field:Json(name = "location")
     val location: String? = null,
     @field:Json(name = "items")
@@ -35,10 +55,53 @@ data class SearchResponse(
 private const val NO_TIMESTAMP = "No timestamp"
 
 fun SearchResponse.toSearchHits(): List<SearchHitModel> = when (items) {
-    null -> listOfNotNull(id?.let { SearchHitModel(it, dayOf(date), location) })
-    else -> items.map { SearchHitModel(it.id, date ?: NO_TIMESTAMP, location) }
+    null -> listOfNotNull(
+        id?.let { itemId ->
+            SearchHitModel(
+                photoId = itemId,
+                date = dayOf(date),
+                location = location,
+                summary = toSummaryResponse(itemId),
+            )
+        }
+    )
+    else -> items.map {
+        SearchHitModel(
+            photoId = it.id,
+            date = dayOf(date),
+            location = location,
+            summary = it,
+        )
+    }
 }
 
-private fun dayOf(date: String?): String = date?.take(DAY_LENGTH)?.ifEmpty { null } ?: NO_TIMESTAMP
+private fun SearchResponse.toSummaryResponse(itemId: String): RemoteMediaItemSummaryResponse? =
+    if (imageHash != null || url != null || type != null || rating != null || aspectRatio != null || dominantColor != null) {
+        RemoteMediaItemSummaryResponse(
+            id = itemId,
+            imageHash = imageHash,
+            dominantColor = dominantColor,
+            url = url,
+            location = location,
+            date = date,
+            birthTime = birthTime,
+            aspectRatio = aspectRatio,
+            type = type,
+            videoLength = videoLength,
+            rating = rating,
+            lat = lat,
+            lon = lon,
+        )
+    } else {
+        null
+    }
+
+private fun dayOf(date: String?): String {
+    val trimmed = date?.trim().orEmpty()
+    return when {
+        trimmed.isEmpty() || trimmed.equals(NO_TIMESTAMP, ignoreCase = true) -> NO_TIMESTAMP
+        else -> trimmed.take(DAY_LENGTH)
+    }
+}
 
 private const val DAY_LENGTH = 10
