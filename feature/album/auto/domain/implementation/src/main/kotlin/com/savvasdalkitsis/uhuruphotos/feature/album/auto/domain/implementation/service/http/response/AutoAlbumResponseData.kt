@@ -79,4 +79,5 @@ fun AutoAlbumPhotoSummaryResponse.toMinimalDbModel() = DbRemoteMediaItemDetails(
     remoteId = id,
     userCaption = null,
     things = null,
+    ocrData = null,
 )

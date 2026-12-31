@@ -21,7 +21,8 @@ CREATE TABLE lightboxDetails (
     width INTEGER AS kotlin.Int,
     height INTEGER AS kotlin.Int,
     userCaption TEXT,
-    things TEXT
+    things TEXT,
+    ocrData TEXT
 );
 
 get:
@@ -52,7 +53,8 @@ SET formattedDatetime = :formattedDateTime,
     peopleInMediaItem = :peopleInMediaItem,
     searchCaptions = :searchCaptions,
     userCaption = :userCaption,
-    things = :things
+    things = :things,
+    ocrData = :ocrData
 WHERE
     md5 = :md5;
 

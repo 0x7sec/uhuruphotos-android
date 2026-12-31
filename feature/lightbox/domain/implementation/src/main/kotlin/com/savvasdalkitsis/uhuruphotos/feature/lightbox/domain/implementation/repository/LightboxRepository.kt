@@ -32,6 +32,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.LocalMediaItem
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.usecase.LocalMediaUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.RemoteMediaOcrCodec
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.deserializePaths
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.service.http.response.deserializePeopleNames
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.usecase.RemoteMediaUseCase
@@ -103,6 +104,7 @@ class LightboxRepository @Inject constructor(
                 searchCaptions = remote.captions,
                 userCaption = remote.userCaption,
                 things = remote.things,
+                ocrData = remote.ocrData,
                 md5 = mediaHash.md5.value,
             )
         }
@@ -169,6 +171,7 @@ class LightboxRepository @Inject constructor(
             searchCaptions = emptySet(),
             userCaption = userCaption,
             things = things?.deserializePaths ?: emptySet(),
+            ocr = RemoteMediaOcrCodec.decode(ocrData),
             size = size,
             exifData = ExifDataModel(
                 fStop = fStop,

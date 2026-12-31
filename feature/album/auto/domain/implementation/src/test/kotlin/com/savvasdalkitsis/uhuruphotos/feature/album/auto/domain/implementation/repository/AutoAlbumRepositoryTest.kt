@@ -103,6 +103,7 @@ class AutoAlbumRepositoryTest {
                 remoteId = "uuid-1",
                 userCaption = "My custom caption",
                 things = "CERTIFICATE",
+                ocrData = """{"text":"Diploma","blocks":[]}""",
             )
         )
         val parsed = adapter.fromJson(
@@ -141,6 +142,7 @@ class AutoAlbumRepositoryTest {
         val existing = database.remoteMediaItemDetailsQueries.getMediaItem("uuid-1").executeAsOne()
         assertEquals("My custom caption", existing.userCaption)
         assertEquals("CERTIFICATE", existing.things)
+        assertEquals("""{"text":"Diploma","blocks":[]}""", existing.ocrData)
         assertEquals("Lahore", existing.location)
         assertEquals("/photos/a.jpg", existing.imagePath)
         assertEquals("Alice", existing.peopleNames)

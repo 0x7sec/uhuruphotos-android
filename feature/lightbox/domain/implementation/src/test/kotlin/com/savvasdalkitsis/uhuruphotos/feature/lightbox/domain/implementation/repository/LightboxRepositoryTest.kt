@@ -34,6 +34,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -102,5 +103,38 @@ class LightboxRepositoryTest {
     @Test
     fun `is singleton scoped so per-photo locks are shared across callers`() {
         assertNotNull(LightboxRepository::class.java.getAnnotation(Singleton::class.java))
+    }
+
+    @Test
+    fun `persists and decodes server ocr data during details refresh`() = runTest {
+        val hash = MediaItemHashModel(Md5Hash("hash-ocr"), 1)
+        val id = RemoteIdModel("remote-ocr", false, hash)
+        val ocrJson = """{"text":"WiFi Pass","blocks":[{"text":"WiFi Pass","box":[[0.1,0.2],[0.8,0.2],[0.8,0.3],[0.1,0.3]],"confidence":0.97}]}"""
+        val remoteDetails = mockk<com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.entities.media.DbRemoteMediaItemDetails>(relaxed = true) {
+            coEvery { ocrData } returns ocrJson
+        }
+        val remoteMediaUseCase: RemoteMediaUseCase = mockk {
+            coEvery { refreshDetailsNow("remote-ocr") } returns Ok(Unit)
+            coEvery { observeRemoteMediaItemDetails("remote-ocr") } returns flowOf(remoteDetails)
+        }
+        val userUseCase: UserUseCase = mockk {
+            coEvery { observeUser() } returns flowOf(mockk(relaxed = true))
+        }
+        val repository = LightboxRepository(
+            remoteMediaUseCase = remoteMediaUseCase,
+            localMediaUseCase = mockk<LocalMediaUseCase>(relaxed = true),
+            userUseCase = userUseCase,
+            peopleUseCase = mockk<PeopleUseCase>(relaxed = true),
+            lightboxDetailsQueries = queries,
+            dateDisplayer = mockk<DateDisplayer>(relaxed = true),
+        )
+
+        repository.refreshDetails(id, hash)
+        val observed = repository.observeDetails(hash.md5).first()
+
+        assertNotNull(observed.ocr)
+        assertEquals("WiFi Pass", observed.ocr!!.fullText)
+        assertEquals(1, observed.ocr!!.blocks.size)
+        assertEquals("WiFi Pass", observed.ocr!!.blocks.first().text)
     }
 }

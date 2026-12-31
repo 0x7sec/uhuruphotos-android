@@ -52,6 +52,7 @@ data class RemoteMediaItemResponseData(
     @field:Json(name = "focalLength35Equivalent") val focalLength35Equivalent: String?,
     @field:Json(name = "digitalZoomRatio") val digitalZoomRatio: String?,
     @field:Json(name = "subjectDistance") val subjectDistance: String?,
+    @field:Json(name = "ocr") val ocr: RemoteMediaOcrResponse? = null,
 )
 
 private val RemoteMediaItemResponseData.serializePeople: String?
@@ -95,4 +96,5 @@ fun RemoteMediaItemResponseData.toDbModel() = DbRemoteMediaItemDetails(
     things = RemoteMediaCaptionsParser.extractThings(captionsJson)
         .takeIf { it.isNotEmpty() }
         ?.serializePaths,
+    ocrData = RemoteMediaOcrCodec.encode(ocr),
 )

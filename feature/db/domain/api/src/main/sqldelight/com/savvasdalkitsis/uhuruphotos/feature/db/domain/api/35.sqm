@@ -1,0 +1,2 @@
+ALTER TABLE remoteMediaItemDetails ADD COLUMN ocrData TEXT;
+ALTER TABLE lightboxDetails ADD COLUMN ocrData TEXT;

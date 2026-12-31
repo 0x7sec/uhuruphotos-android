@@ -80,7 +80,7 @@ class RemoteMediaRepositoryTest {
         RemoteMediaItemSummary("photo", null, "url", null, null, null, null, null, null, rating, null, null, "day")
 
     private fun details(rating: Int) = RemoteMediaItemDetails(
-        "hash", null, null, null, null, null, null, null, null, null, null, null, null, false, rating, null, null, "photo", null, null,
+        "hash", null, null, null, null, null, null, null, null, null, null, null, null, false, rating, null, null, "photo", null, null, null,
     )
 
     @Test
