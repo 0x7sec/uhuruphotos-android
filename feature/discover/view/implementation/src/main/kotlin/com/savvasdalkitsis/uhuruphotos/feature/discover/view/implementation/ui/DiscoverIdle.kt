@@ -24,11 +24,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -45,7 +45,6 @@ fun SharedTransitionScope.DiscoverIdle(
 ) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = spacedBy(16.dp),
     ) {
         val suggestion = state.suggestion
         AnimatedVisibility(
@@ -54,7 +53,9 @@ fun SharedTransitionScope.DiscoverIdle(
             exit = slideOutHorizontally() + shrinkVertically(),
         ) {
             if (suggestion != null) {
-                SearchSuggestion(suggestion, action)
+                Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                    SearchSuggestion(suggestion, action)
+                }
             }
         }
         AnimatedVisibility(
@@ -62,16 +63,22 @@ fun SharedTransitionScope.DiscoverIdle(
             enter = slideInVertically() + expandVertically(),
             exit = slideOutHorizontally() + shrinkVertically(),
         ) {
-            SearchPeopleSuggestions(state.people, action)
+            Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                SearchPeopleSuggestions(state.people, action)
+            }
         }
         AnimatedVisibility(
             visible = state.showPeopleUpsell,
             enter = slideInVertically() + expandVertically(),
             exit = slideOutHorizontally() + shrinkVertically(),
         ) {
-            SearchPeopleUpsell(action)
+            Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                SearchPeopleUpsell(action)
+            }
         }
-        DiscoverLocations(state, action)
+        Column(modifier = Modifier.padding(bottom = 16.dp)) {
+            DiscoverLocations(state, action)
+        }
         DiscoverCategories(action)
         Spacer(modifier = Modifier.height(contentPadding.calculateBottomPadding()))
     }

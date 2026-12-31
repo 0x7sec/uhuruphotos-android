@@ -27,8 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.DiscoverAction
-import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.QueryCacheChanged
-import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.QueryChanged
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.SearchFor
 
 @Composable
@@ -47,9 +45,7 @@ fun SearchSuggestion(
     ) {
         Text(modifier = Modifier.weight(1f), text = "Search suggestions:")
         OutlinedButton(onClick = {
-            action(QueryChanged(suggestion))
-            action(QueryCacheChanged)
-            action(SearchFor(suggestion))
+            action(SearchFor(suggestion, updateQueryCache = true))
         }) {
             Text(
                 modifier = Modifier.widthIn(max =  160.dp),

@@ -39,7 +39,7 @@ fun SharedTransitionScope.DiscoverSearchField(
     state: DiscoverState,
     action: (DiscoverAction) -> Unit,
 ) {
-    val leading = remember { suggestionLeadingContent }
+    val leading = remember(action) { suggestionLeadingContent(action) }
     val trailing = remember(action) { suggestionTrailingContent(action) }
     SearchField(
         queryCacheKey = state.queryCacheKey,

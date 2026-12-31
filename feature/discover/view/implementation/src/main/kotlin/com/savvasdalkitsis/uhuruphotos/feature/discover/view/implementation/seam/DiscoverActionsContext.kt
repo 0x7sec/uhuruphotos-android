@@ -31,7 +31,7 @@ import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.set
 import usecase.ToasterUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.usecase.UiUseCase
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
 
 class DiscoverActionsContext @Inject constructor(
@@ -50,12 +50,12 @@ class DiscoverActionsContext @Inject constructor(
     @PlainTextPreferences
     private val preferences: Preferences,
 ) {
-    private val _queryFilter = MutableSharedFlow<String>()
+    private val _queryFilter = MutableStateFlow("")
     val queryFilter: Flow<String> get() = _queryFilter
     private val showPeopleUpsellKey = "discoverShowPeopleUpsell"
 
-    suspend fun changeQuery(query: String) {
-        _queryFilter.emit(query)
+    fun changeQuery(query: String) {
+        _queryFilter.value = query
     }
 
     fun observeShowPeopleUpsell() = preferences.observeBoolean(showPeopleUpsellKey, true)

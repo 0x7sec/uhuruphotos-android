@@ -20,13 +20,20 @@ import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.DiscoverState
 import com.savvasdalkitsis.uhuruphotos.feature.search.view.api.navigation.SearchNavigationRoute
 import kotlinx.coroutines.flow.flow
+import java.util.UUID
 
-data class SearchFor(val query: String) : DiscoverAction() {
+data class SearchFor(val query: String, val updateQueryCache: Boolean = false) : DiscoverAction() {
     override fun DiscoverActionsContext.handle(
         state: DiscoverState
     ) = flow {
-        emit(DiscoverMutation.UpdateLatestQuery(query))
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@flow
+        changeQuery(trimmed)
+        emit(DiscoverMutation.UpdateLatestQuery(trimmed))
+        if (updateQueryCache) {
+            emit(DiscoverMutation.BustQueryCache(UUID.randomUUID().toString()))
+        }
         uiUseCase.hideKeyboard()
-        navigator.navigateTo(SearchNavigationRoute(query))
+        navigator.navigateTo(SearchNavigationRoute(trimmed))
     }
 }

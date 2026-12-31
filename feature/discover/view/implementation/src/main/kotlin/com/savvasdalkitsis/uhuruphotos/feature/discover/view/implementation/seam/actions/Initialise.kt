@@ -30,6 +30,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ShowPeople
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ShowPeopleUpsell
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ShowSearchSuggestions
+import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.UpdateLatestQuery
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.AutoAlbumSearchSuggestionState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.DiscoverState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.PersonSearchSuggestionState
@@ -52,10 +53,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.error_refreshing_people
-import kotlin.math.max
-import kotlin.math.min
 
 @OptIn(ExperimentalCoroutinesApi::class)
 data object Initialise : DiscoverAction() {
@@ -97,21 +97,27 @@ data object Initialise : DiscoverAction() {
                 suggestions.filterQuery(query)
             }.map(::ShowSearchSuggestions)
         ),
-        withoutRemoteAccess = flowOf(DisableSearch)
+        withoutRemoteAccess = flowOf(
+            DisableSearch andThen ShowSearchSuggestions(emptyList()) andThen UpdateLatestQuery("")
+        ),
     )
 
     private fun DiscoverActionsContext.searchSuggestions() = combine(
         searchUseCase.getRecentTextSearches()
+            .onStart { emit(emptyList()) }
             .toSuggestion(::RecentSearchSuggestionState),
-        peopleUseCase.observePeopleByPhotoCount()
-            .onErrorsIgnore()
+        peopleUseCase.observePeopleByName()
             .toPeople(this)
+            .onStart { emit(emptyList()) }
             .toSuggestion(::PersonSearchSuggestionState),
         userAlbumsUseCase.observeUserAlbums()
+            .onStart { emit(emptyList()) }
             .toSuggestion(::UserAlbumSearchSuggestionState),
         autoAlbumsUseCase.observeAutoAlbums()
+            .onStart { emit(emptyList()) }
             .toSuggestion(::AutoAlbumSearchSuggestionState),
         searchUseCase.getSearchSuggestions()
+            .onStart { emit(emptyList()) }
             .toSuggestion(::ServerSearchSuggestionState),
     ) { suggestions -> suggestions.flatMap { it } }
 
@@ -125,10 +131,10 @@ data object Initialise : DiscoverAction() {
                 toaster.show(string.error_refreshing_people)
             }
             .toPeople(this)
-            .map { it.subList(0, max(0, min(10, it.size - 1))) }
-            .map { ShowPeople(it) andThen ShowPeopleUpsell(false)},
+            .map { it.take(10) }
+            .map { ShowPeople(it) andThen ShowPeopleUpsell(false) },
         withoutRemoteAccess = observeShowPeopleUpsell()
-            .map(::ShowPeopleUpsell),
+            .map { ShowPeople(emptyList()) andThen ShowPeopleUpsell(it) },
     )
 
     private fun DiscoverActionsContext.showServerSearchSuggestion() = welcomeUseCase.flow(
@@ -139,7 +145,7 @@ data object Initialise : DiscoverAction() {
             else
                 flowOf(HideSuggestions)
         },
-        withoutRemoteAccess = emptyFlow()
+        withoutRemoteAccess = flowOf(HideSuggestions),
     )
 
     private fun DiscoverActionsContext.showLibrary() = settingsUIUseCase.observeShowLibrary()
@@ -151,9 +157,10 @@ data object Initialise : DiscoverAction() {
         .map(DiscoverMutation::ChangeFeedDisplay)
 
     private fun Flow<List<People>>.toPeople(context: DiscoverActionsContext) = mapNotNull { people ->
-        context.serverUseCase.getServerUrl()?.let { serverUrl ->
+        val serverUrl = context.serverUseCase.getActiveServerUrl() ?: context.serverUseCase.getServerUrl()
+        serverUrl?.let { urlBase ->
             people.map {
-                it.toPerson { url -> "$serverUrl$url" }
+                it.toPerson { url -> "$urlBase$url" }
             }
         }
     }

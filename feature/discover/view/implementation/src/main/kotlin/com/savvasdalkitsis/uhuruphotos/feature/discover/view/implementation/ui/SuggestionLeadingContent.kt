@@ -32,24 +32,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.savvasdalkitsis.uhuruphotos.feature.catalogue.auto.view.api.ui.AutoAlbumItem
 import com.savvasdalkitsis.uhuruphotos.feature.catalogue.user.view.api.state.toUserAlbumState
-import com.savvasdalkitsis.uhuruphotos.feature.catalogue.user.view.api.ui.UserAlbumItem
+import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.AutoAlbumSelected
+import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.DiscoverAction
+import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.UserAlbumSelected
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.AutoAlbumSearchSuggestionState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.PersonSearchSuggestionState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.RecentSearchSuggestionState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.ServerSearchSuggestionState
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.UserAlbumSearchSuggestionState
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.Cel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.Vitrine
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.state.toCel
 import com.savvasdalkitsis.uhuruphotos.feature.people.view.api.ui.PersonImage
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruIcon
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.search.SearchSuggestion
+import androidx.compose.ui.layout.ContentScale
 import kotlinx.collections.immutable.persistentMapOf
 import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_assistant
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_creation
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_history
 
-val suggestionLeadingContent = persistentMapOf<String, @Composable SharedTransitionScope.(SearchSuggestion) -> Unit>(
+fun suggestionLeadingContent(
+    action: (DiscoverAction) -> Unit,
+) = persistentMapOf<String, @Composable SharedTransitionScope.(SearchSuggestion) -> Unit>(
     RecentSearchSuggestionState.TYPE to {
         UhuruIcon(
             modifier = Modifier
@@ -77,22 +84,36 @@ val suggestionLeadingContent = persistentMapOf<String, @Composable SharedTransit
     },
     UserAlbumSearchSuggestionState.TYPE to {
         (it as? UserAlbumSearchSuggestionState)?.userAlbums?.let { album ->
-            UserAlbumItem(
-                album = album.toUserAlbumState(),
-                shape = RoundedCornerShape(8.dp),
-                miniIcons = true,
-                onAlbumSelected = {},
-            )
+            val albumState = album.toUserAlbumState()
+            val onSelected = { action(UserAlbumSelected(album)) }
+            val cel = albumState.cover.cel1
+            if (albumState.cover.hasMoreThanOneItem) {
+                Vitrine(
+                    state = albumState.cover,
+                    onSelected = onSelected,
+                    shape = RoundedCornerShape(8.dp),
+                )
+            } else if (cel != null) {
+                Cel(
+                    state = cel,
+                    onSelected = { onSelected() },
+                    miniIcons = true,
+                    aspectRatio = 1f,
+                    contentScale = ContentScale.Crop,
+                    shape = RoundedCornerShape(8.dp),
+                )
+            }
         }
     },
     AutoAlbumSearchSuggestionState.TYPE to {
         (it as? AutoAlbumSearchSuggestionState)?.autoAlbum?.let { album ->
             Box {
-                AutoAlbumItem(
-                    album = album,
-                    shape = RoundedCornerShape(8.dp),
+                Cel(
+                    state = album.cover.toCel(),
+                    onSelected = { action(AutoAlbumSelected(album)) },
+                    contentScale = ContentScale.Crop,
                     miniIcons = true,
-                    onAlbumSelected = {},
+                    shape = RoundedCornerShape(8.dp),
                 )
                 Box(
                     modifier = Modifier
