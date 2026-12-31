@@ -20,9 +20,14 @@ package com.savvasdalkitsis.uhuruphotos.feature.search.view.implementation.ui
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.Collage
@@ -54,7 +59,13 @@ fun SharedTransitionScope.Search(
     action: (SearchAction) -> Unit
 ) {
     UhuruScaffold(
-        title = { Text(state.query.ifEmpty { stringResource(string.searching) }) },
+        title = {
+            Text(
+                text = state.query.ifEmpty { stringResource(string.searching) },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
         actionBarContent = {
             CollageDisplayActionButton(
                 onChange = { action(ChangeDisplay(it)) },
@@ -64,9 +75,15 @@ fun SharedTransitionScope.Search(
         navigationIcon = { UhuruUpNavButton() }
     ) { contentPadding ->
         if (state.isError) {
-            NoContent(string.error_searching) {
-                Button(onClick = { action(SearchFor(state.query)) }) {
-                    Text(text = stringResource(string.retry))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+            ) {
+                NoContent(string.error_searching) {
+                    Button(onClick = { action(SearchFor(state.query)) }) {
+                        Text(text = stringResource(string.retry))
+                    }
                 }
             }
         } else {
@@ -74,11 +91,11 @@ fun SharedTransitionScope.Search(
                 contentPadding = contentPadding,
                 state = CollageState(
                     isLoading = state.isLoading,
-                    isEmpty = true,
+                    isEmpty = !state.isLoading && state.clusterStates.isEmpty(),
                     clusters = state.clusterStates,
                     collageDisplayState = state.searchDisplay,
                 ),
-                loadingAnimation = AnimationResource.animation_syncing,
+                loadingAnimation = AnimationResource.animation_searching,
                 onCelSelected = { cel ->
                     action(SelectedCel(cel))
                 },

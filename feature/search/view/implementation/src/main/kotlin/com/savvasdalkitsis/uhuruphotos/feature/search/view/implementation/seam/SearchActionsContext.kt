@@ -17,11 +17,19 @@ package com.savvasdalkitsis.uhuruphotos.feature.search.view.implementation.seam
 
 import com.savvasdalkitsis.uhuruphotos.feature.search.domain.api.usecase.SearchUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.navigation.api.Navigator
+import kotlinx.coroutines.Job
 import usecase.ToasterUseCase
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
 class SearchActionsContext @Inject constructor(
     val searchUseCase: SearchUseCase,
     val toaster: ToasterUseCase,
     val navigator: Navigator,
-)
+) {
+    private val activeSearchJob = AtomicReference<Job?>(null)
+
+    fun claimActiveSearch(job: Job?) {
+        activeSearchJob.getAndSet(job)?.takeIf { it != job }?.cancel()
+    }
+}

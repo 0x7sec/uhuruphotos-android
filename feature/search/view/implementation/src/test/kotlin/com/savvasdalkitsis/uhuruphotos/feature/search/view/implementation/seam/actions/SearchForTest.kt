@@ -15,23 +15,30 @@ limitations under the License.
  */
 package com.savvasdalkitsis.uhuruphotos.feature.search.view.implementation.seam.actions
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaCollectionModel
 import com.savvasdalkitsis.uhuruphotos.feature.search.domain.api.usecase.SearchUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.search.view.implementation.seam.SearchActionsContext
 import com.savvasdalkitsis.uhuruphotos.feature.search.view.implementation.ui.state.SearchState
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import usecase.ToasterUseCase
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchForTest {
@@ -40,7 +47,8 @@ class SearchForTest {
     fun `finishes a successful search with no results without showing an error`() = runTest {
         val searchUseCase = mockk<SearchUseCase> {
             coEvery { addSearchToRecentSearches("cat") } returns Unit
-            every { searchFor("cat") } returns flowOf(Ok(emptyList()))
+            every { observeSearchResults("cat") } returns flowOf(emptyList())
+            coEvery { refreshSearch("cat") } returns Ok(Unit)
         }
         val context = SearchActionsContext(searchUseCase, mockk(relaxed = true), mockk(relaxed = true))
 
@@ -54,16 +62,51 @@ class SearchForTest {
     }
 
     @Test
-    fun `clears an earlier empty-result error when results arrive`() = runTest {
+    fun `keeps loading state instead of flashing empty while uncached search is in flight`() = runTest {
+        val cached = MutableStateFlow<List<MediaCollectionModel>>(emptyList())
+        val refreshGate = CompletableDeferred<Unit>()
         val searchUseCase = mockk<SearchUseCase> {
             coEvery { addSearchToRecentSearches("cat") } returns Unit
-            every { searchFor("cat") } returns flow {
-                emit(Ok(emptyList()))
-                delay(300)
-                emit(Ok(listOf(MediaCollectionModel("2026-01-01", emptyList(), "1 January 2026"))))
+            every { observeSearchResults("cat") } returns cached
+            coEvery { refreshSearch("cat") } coAnswers {
+                refreshGate.await()
+                cached.value = listOf(MediaCollectionModel("2026-01-01", emptyList(), "1 January 2026"))
+                Ok(Unit)
             }
         }
         val context = SearchActionsContext(searchUseCase, mockk(relaxed = true), mockk(relaxed = true))
+        var state = SearchState()
+
+        val collector = launch {
+            with(SearchFor("cat")) { context.handle(SearchState()) }.collect {
+                state = it.reduce(state)
+            }
+        }
+        advanceTimeBy(500)
+        runCurrent()
+
+        assertTrue(state.isLoading)
+        assertFalse(state.isError)
+
+        refreshGate.complete(Unit)
+        runCurrent()
+
+        assertFalse(state.isLoading)
+        assertFalse(state.isError)
+        assertEquals(1, state.clusterStates.size)
+        collector.cancel()
+    }
+
+    @Test
+    fun `keeps cached results and shows toast when refresh fails offline`() = runTest {
+        val cachedCluster = MediaCollectionModel("2026-01-01", emptyList(), "1 January 2026")
+        val toaster = mockk<ToasterUseCase>(relaxed = true)
+        val searchUseCase = mockk<SearchUseCase> {
+            coEvery { addSearchToRecentSearches("cat") } returns Unit
+            every { observeSearchResults("cat") } returns flowOf(listOf(cachedCluster))
+            coEvery { refreshSearch("cat") } returns Err(RuntimeException("offline"))
+        }
+        val context = SearchActionsContext(searchUseCase, toaster, mockk(relaxed = true))
 
         val state = with(SearchFor("cat")) { context.handle(SearchState()) }
             .toList()
@@ -71,6 +114,7 @@ class SearchForTest {
 
         assertFalse(state.isError)
         assertFalse(state.isLoading)
-        assertTrue(state.clusterStates.isNotEmpty())
+        assertEquals(1, state.clusterStates.size)
+        coVerify(exactly = 1) { toaster.show(any()) }
     }
 }
