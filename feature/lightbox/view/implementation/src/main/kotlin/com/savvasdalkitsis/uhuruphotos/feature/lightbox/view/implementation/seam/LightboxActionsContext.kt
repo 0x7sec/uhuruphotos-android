@@ -18,6 +18,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.sea
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import androidx.core.net.toUri
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
@@ -215,5 +216,23 @@ class LightboxActionsContext @Inject constructor(
 
     fun copyToClipBoard(text: String) {
         clipboardManager.setPrimaryClip(ClipData.newPlainText("", text))
+    }
+
+    fun sharePlainText(text: String) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(sendIntent, null).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(chooser) }.onFailure(::log)
+    }
+
+    fun openExternalUri(uri: String) {
+        val viewIntent = Intent(Intent.ACTION_VIEW, uri.toUri()).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(viewIntent) }.onFailure(::log)
     }
 }

@@ -22,6 +22,8 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.s
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.toLightboxDetailsState
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
 import com.savvasdalkitsis.uhuruphotos.foundation.seam.api.Mutation
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.StringResource
 import kotlin.math.min
@@ -197,6 +199,30 @@ sealed class LightboxMutation(
 
     data class ShowActionsOverlay(val show: Boolean) : LightboxMutation({
         it.copy(showActionsOverlay = show)
+    })
+
+    data class SetOcrOverlayActive(val active: Boolean) : LightboxMutation({
+        it.copy(
+            ocrOverlayActive = active,
+            selectedOcrBlockIds = if (active) it.selectedOcrBlockIds else persistentSetOf(),
+            showUI = if (active) true else it.showUI,
+        )
+    })
+
+    data class SetSelectedOcrBlocks(val blockIds: ImmutableSet<Int>) : LightboxMutation({
+        it.copy(selectedOcrBlockIds = blockIds)
+    })
+
+    data class SetShowOcrTextSheet(val show: Boolean) : LightboxMutation({
+        it.copy(showOcrTextSheet = show)
+    })
+
+    data object ResetOcrState : LightboxMutation({
+        it.copy(
+            ocrOverlayActive = false,
+            selectedOcrBlockIds = persistentSetOf(),
+            showOcrTextSheet = false,
+        )
     })
 }
 

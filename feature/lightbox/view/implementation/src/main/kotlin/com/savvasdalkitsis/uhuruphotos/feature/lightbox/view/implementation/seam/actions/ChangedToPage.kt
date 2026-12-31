@@ -17,6 +17,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.sea
 
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxActionsContext
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.LightboxMutation.ResetOcrState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -29,6 +30,9 @@ data class ChangedToPage(val page: Int) : LightboxAction() {
         if (state.media.isNotEmpty()) {
             val page = page.coerceAtMost(state.media.size - 1)
             currentMediaId.emit(state.media[page].id)
+            if (state.ocrOverlayActive || state.showOcrTextSheet || state.selectedOcrBlockIds.isNotEmpty()) {
+                emit(ResetOcrState)
+            }
         }
     }
 }

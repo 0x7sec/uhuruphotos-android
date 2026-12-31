@@ -22,7 +22,9 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import org.jetbrains.compose.resources.StringResource
 
 @Immutable
@@ -44,6 +46,9 @@ data class LightboxState(
     val infoSheetHidden: Boolean = true,
     val showRestoreButton: Boolean = false,
     val missingPermissions: ImmutableList<String> = persistentListOf(),
+    val ocrOverlayActive: Boolean = false,
+    val selectedOcrBlockIds: ImmutableSet<Int> = persistentSetOf(),
+    val showOcrTextSheet: Boolean = false,
 ) {
     val currentIndex: Int = _currentIndex.coerceAtMost(media.size - 1).coerceAtLeast(0)
     val currentMediaItem: SingleMediaItemState get() = media[currentIndex]
@@ -88,4 +93,7 @@ data class SingleMediaItemState(
     val showEditApps: ImmutableList<ResolveInfo> = persistentListOf(),
     val details: LightboxDetailsState = LightboxDetailsState(),
     val mediaHash: MediaItemHashModel = MediaItemHashModel(Md5Hash(""), 0),
-)
+) {
+    val hasOcrText: Boolean get() = !id.isVideo && details.ocr?.hasText == true
+    val hasOcrBlocks: Boolean get() = !id.isVideo && details.ocr?.hasBlocks == true
+}
