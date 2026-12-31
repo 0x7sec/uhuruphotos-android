@@ -79,6 +79,7 @@ internal object CopypartyPathEncoder {
 
     fun buildSearchQuery(rawQuery: String): String {
         val tokens = searchTokens(rawQuery)
+        if (tokens.isEmpty()) return ""
         val pathQuery = tokens.joinToString(" and ") { token ->
             """(name like "*$token*" or path like "*$token*")"""
         }

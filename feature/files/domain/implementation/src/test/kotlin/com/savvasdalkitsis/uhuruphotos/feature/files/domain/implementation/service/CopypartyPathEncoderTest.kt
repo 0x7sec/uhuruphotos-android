@@ -53,4 +53,11 @@ class CopypartyPathEncoderTest {
         assertTrue(CopypartyPathEncoder.supportsThumbnail("mp4"))
         assertFalse(CopypartyPathEncoder.supportsThumbnail("pdf"))
     }
+
+    @Test
+    fun `returns empty search DSL for blank or wildcard-only queries`() {
+        assertEquals("", CopypartyPathEncoder.buildSearchQuery(""))
+        assertEquals("", CopypartyPathEncoder.buildSearchQuery("   "))
+        assertEquals("", CopypartyPathEncoder.buildSearchQuery("*** \"\""))
+    }
 }
