@@ -63,26 +63,39 @@ internal fun ShareUploadReadyContent(
     avatarState: AvatarState,
     phase: ShareUploadPhase.Ready,
     onRemoveItem: (String) -> Unit,
+    onChooseFolder: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        ShareUploadAccountCard(avatarState)
-        ShareUploadPreviewSection(
-            items = phase.items,
-            onRemoveItem = onRemoveItem,
+    if (!phase.hasOtherFiles) {
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ShareUploadAccountCard(avatarState)
+            ShareUploadMediaOnlySection(
+                items = phase.items,
+                onRemoveItem = onRemoveItem,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            )
+        }
+    } else {
+        ShareUploadFilesListSection(
+            avatarState = avatarState,
+            phase = phase,
+            onRemoveItem = onRemoveItem,
+            onChooseFolder = onChooseFolder,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }
 
 @Composable
-private fun ShareUploadAccountCard(avatarState: AvatarState) {
+internal fun ShareUploadAccountCard(avatarState: AvatarState) {
     val serverLabel = when (avatarState.serverKind) {
         ServerKindState.LOCAL -> string.local_server
         ServerKindState.PUBLIC -> string.public_server
@@ -120,10 +133,10 @@ private fun ShareUploadAccountCard(avatarState: AvatarState) {
 }
 
 @Composable
-private fun ShareUploadPreviewSection(
+private fun ShareUploadMediaOnlySection(
     items: ImmutableList<SharedPreviewItem>,
     onRemoveItem: (String) -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
 ) {
     if (items.size == 1) {
         ShareUploadSinglePreview(items.first(), modifier)
@@ -145,12 +158,9 @@ private fun ShareUploadPreviewSection(
 @Composable
 private fun ShareUploadSinglePreview(
     item: SharedPreviewItem,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
             modifier = Modifier
                 .weight(1f)

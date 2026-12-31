@@ -25,6 +25,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.fragment.app.FragmentActivity
 import com.savvasdalkitsis.uhuruphotos.app.AppActivity
 import com.savvasdalkitsis.uhuruphotos.app.navigation.CompositionLocalProviders
@@ -48,10 +49,27 @@ class ShareUploadActivity : FragmentActivity() {
         viewModel.initialize(intent, contentResolver)
         setContent {
             val state by viewModel.state.collectAsState()
+            val folderPickerCallbacks = remember(viewModel) {
+                ShareFolderPickerCallbacks(
+                    onOpen = viewModel::openFolderPicker,
+                    onBrowse = viewModel::browseFolder,
+                    onNavigateUp = viewModel::navigateFolderUp,
+                    onShowCreateFolder = viewModel::showCreateFolder,
+                    onCreateFolder = viewModel::createFolder,
+                    onConfirm = viewModel::confirmSelectedFolder,
+                    onClose = viewModel::closeFolderPicker,
+                )
+            }
             LaunchedEffect(Unit) {
                 viewModel.events.collect(::handleEvent)
             }
-            BackHandler { viewModel.cancel() }
+            BackHandler {
+                if (state.folderPicker.isOpen) {
+                    viewModel.navigateFolderUp()
+                } else {
+                    viewModel.cancel()
+                }
+            }
             compositionLocalProviders.Provide {
                 AppTheme {
                     ShareUploadSheet(
@@ -61,6 +79,7 @@ class ShareUploadActivity : FragmentActivity() {
                         onRetry = viewModel::retry,
                         onOpenApp = ::openMainApp,
                         onDismiss = viewModel::cancel,
+                        folderPickerCallbacks = folderPickerCallbacks,
                     )
                 }
             }

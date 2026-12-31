@@ -30,26 +30,22 @@ class SharedIntentParser @Inject constructor() {
         if (intent == null) return ParsedSharedMedia(emptyList(), 0)
         val uris = extractUris(intent)
         if (uris.isEmpty()) return ParsedSharedMedia(emptyList(), 0)
-        val supported = mutableListOf<SharedPreviewItem>()
-        var skipped = 0
-        uris.forEachIndexed { index, uri ->
+        val items = uris.mapIndexed { index, uri ->
             val metadata = queryMetadata(uri, contentResolver)
             val mimeType = resolveMimeType(uri, metadata.displayName, intent.type, contentResolver)
-            if (mimeType != null && isSupportedMimeType(mimeType)) {
-                supported += SharedPreviewItem(
-                    uri = uri.toString(),
-                    displayName = metadata.displayName?.takeIf { it.isNotBlank() }
-                        ?: uri.lastPathSegment?.takeIf { it.isNotBlank() }
-                        ?: defaultDisplayName(mimeType, index + 1),
-                    mimeType = mimeType,
-                    sizeBytes = metadata.sizeBytes,
-                    isVideo = mimeType.startsWith("video/"),
-                )
-            } else {
-                skipped++
-            }
+            val isMedia = isMediaMimeType(mimeType)
+            SharedPreviewItem(
+                uri = uri.toString(),
+                displayName = metadata.displayName?.takeIf { it.isNotBlank() }
+                    ?: uri.lastPathSegment?.takeIf { it.isNotBlank() }
+                    ?: defaultDisplayName(mimeType, index + 1),
+                mimeType = mimeType,
+                sizeBytes = metadata.sizeBytes,
+                isVideo = mimeType.startsWith("video/"),
+                isMedia = isMedia,
+            )
         }
-        return ParsedSharedMedia(items = supported, skippedCount = skipped)
+        return ParsedSharedMedia(items = items, skippedCount = 0)
     }
 
     internal fun extractUris(intent: Intent): List<Uri> {
@@ -97,7 +93,7 @@ class SharedIntentParser @Inject constructor() {
         displayName: String?,
         intentType: String?,
         contentResolver: ContentResolver,
-    ): String? {
+    ): String {
         val fromResolver = runCatching { contentResolver.getType(uri) }.getOrNull()
             ?.lowercase(Locale.US)
             ?.substringBefore(';')
@@ -109,7 +105,13 @@ class SharedIntentParser @Inject constructor() {
         val fromExtension = extension?.let(::mimeTypeForExtension)
         if (fromExtension != null) return fromExtension
         val normalizedIntent = intentType?.lowercase(Locale.US)?.substringBefore(';')?.trim()
-        return normalizedIntent?.takeIf { isSupportedMimeType(it) }
+        if (!normalizedIntent.isNullOrBlank() && normalizedIntent != "*/*" && !normalizedIntent.endsWith("/*")) {
+            return normalizedIntent
+        }
+        if (normalizedIntent == "image/*" || normalizedIntent == "video/*") {
+            return normalizedIntent
+        }
+        return fromResolver ?: "application/octet-stream"
     }
 
     private fun extensionFrom(name: String?): String? {
@@ -122,11 +124,14 @@ class SharedIntentParser @Inject constructor() {
         EXTENSION_MIME_TYPES[ext]
             ?: runCatching { MimeTypeMap.getSingleton()?.getMimeTypeFromExtension(ext) }.getOrNull()
 
-    private fun isSupportedMimeType(mimeType: String): Boolean =
+    private fun isMediaMimeType(mimeType: String): Boolean =
         mimeType.startsWith("image/") || mimeType.startsWith("video/")
 
-    private fun defaultDisplayName(mimeType: String, index: Int): String =
-        if (mimeType.startsWith("video/")) "video_$index" else "photo_$index"
+    private fun defaultDisplayName(mimeType: String, index: Int): String = when {
+        mimeType.startsWith("video/") -> "video_$index"
+        mimeType.startsWith("image/") -> "photo_$index"
+        else -> "file_$index"
+    }
 
     private data class UriMetadata(
         val displayName: String?,

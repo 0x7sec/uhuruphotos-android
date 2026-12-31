@@ -18,6 +18,7 @@ package com.savvasdalkitsis.uhuruphotos.app.share
 import androidx.compose.runtime.Immutable
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.view.api.ui.state.AvatarState
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Immutable
 data class SharedPreviewItem(
@@ -26,12 +27,31 @@ data class SharedPreviewItem(
     val mimeType: String,
     val sizeBytes: Long,
     val isVideo: Boolean,
+    val isMedia: Boolean = true,
+)
+
+@Immutable
+data class ShareFolderEntry(
+    val name: String,
+    val relativePath: String,
+    val itemCount: Int? = null,
+)
+
+@Immutable
+data class ShareFolderPickerState(
+    val isOpen: Boolean = false,
+    val currentPath: String = "",
+    val folders: ImmutableList<ShareFolderEntry> = persistentListOf(),
+    val isLoading: Boolean = false,
+    val hasError: Boolean = false,
+    val showCreateFolderDialog: Boolean = false,
 )
 
 @Immutable
 data class ShareUploadScreenState(
     val avatarState: AvatarState = AvatarState(),
     val phase: ShareUploadPhase = ShareUploadPhase.Loading,
+    val folderPicker: ShareFolderPickerState = ShareFolderPickerState(),
 )
 
 @Immutable
@@ -39,11 +59,18 @@ sealed interface ShareUploadPhase {
     data object Loading : ShareUploadPhase
     data object NoSupportedMedia : ShareUploadPhase
     data object NotSignedIn : ShareUploadPhase
+    data object FilesUnavailable : ShareUploadPhase
     data class UploadUnavailable(val notAllowed: Boolean) : ShareUploadPhase
     data class Ready(
         val items: ImmutableList<SharedPreviewItem>,
         val skippedCount: Int,
-    ) : ShareUploadPhase
+        val filesDestinationPath: String = "",
+        val filesUserRoot: String? = null,
+    ) : ShareUploadPhase {
+        val hasMedia: Boolean get() = items.any { it.isMedia }
+        val hasOtherFiles: Boolean get() = items.any { !it.isMedia }
+        val isFilesOnly: Boolean get() = hasOtherFiles && !hasMedia
+    }
     data class Staging(
         val completed: Int,
         val total: Int,

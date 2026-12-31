@@ -47,6 +47,7 @@ import uhuruphotos_android.foundation.icons.api.generated.resources.ic_close
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_cloud_upload
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.close
+import uhuruphotos_android.foundation.strings.api.generated.resources.files_not_configured
 import uhuruphotos_android.foundation.strings.api.generated.resources.no_supported_media_shared
 import uhuruphotos_android.foundation.strings.api.generated.resources.open_uhuruphotos
 import uhuruphotos_android.foundation.strings.api.generated.resources.preparing_upload
@@ -56,6 +57,7 @@ import uhuruphotos_android.foundation.strings.api.generated.resources.upload_err
 import uhuruphotos_android.foundation.strings.api.generated.resources.upload_failed_to_prepare
 import uhuruphotos_android.foundation.strings.api.generated.resources.upload_not_allowed
 import uhuruphotos_android.foundation.strings.api.generated.resources.upload_to_uhuruphotos
+import uhuruphotos_android.foundation.strings.api.generated.resources.upload_to_up_files
 
 @Composable
 internal fun ShareUploadSheet(
@@ -65,11 +67,17 @@ internal fun ShareUploadSheet(
     onRetry: () -> Unit,
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit,
+    folderPickerCallbacks: ShareFolderPickerCallbacks = ShareFolderPickerCallbacks(),
 ) {
+    if (state.folderPicker.isOpen) {
+        ShareFolderPickerScreen(state = state.folderPicker, callbacks = folderPickerCallbacks)
+        return
+    }
+    val filesOnly = (state.phase as? ShareUploadPhase.Ready)?.isFilesOnly == true
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ShareUploadTopBar(onClose = onDismiss) },
+        topBar = { ShareUploadTopBar(filesOnly = filesOnly, onClose = onDismiss) },
         bottomBar = {
             ShareUploadBottomBar(
                 phase = state.phase,
@@ -86,6 +94,7 @@ internal fun ShareUploadSheet(
             ShareUploadBody(
                 state = state,
                 onRemoveItem = onRemoveItem,
+                onChooseFolder = folderPickerCallbacks.onOpen,
                 onRetry = onRetry,
                 onOpenApp = onOpenApp,
                 onDismiss = onDismiss,
@@ -96,7 +105,10 @@ internal fun ShareUploadSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareUploadTopBar(onClose: () -> Unit) {
+private fun ShareUploadTopBar(
+    filesOnly: Boolean,
+    onClose: () -> Unit,
+) {
     Column {
         TopAppBar(
             title = {
@@ -111,7 +123,9 @@ private fun ShareUploadTopBar(onClose: () -> Unit) {
                         modifier = Modifier.size(24.dp),
                     )
                     Text(
-                        text = stringResource(string.upload_to_uhuruphotos),
+                        text = stringResource(
+                            if (filesOnly) string.upload_to_up_files else string.upload_to_uhuruphotos
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                     )
                 }
@@ -133,6 +147,7 @@ private fun ShareUploadTopBar(onClose: () -> Unit) {
 private fun ShareUploadBody(
     state: ShareUploadScreenState,
     onRemoveItem: (String) -> Unit,
+    onChooseFolder: () -> Unit,
     onRetry: () -> Unit,
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit,
@@ -149,6 +164,10 @@ private fun ShareUploadBody(
             onPrimary = onOpenApp,
             onDismiss = onDismiss,
         )
+        ShareUploadPhase.FilesUnavailable -> ShareUploadMessageBody(
+            message = stringResource(string.files_not_configured),
+            onDismiss = onDismiss,
+        )
         is ShareUploadPhase.UploadUnavailable -> ShareUploadMessageBody(
             message = stringResource(
                 if (phase.notAllowed) string.upload_not_allowed else string.upload_error_checking
@@ -161,6 +180,7 @@ private fun ShareUploadBody(
             avatarState = state.avatarState,
             phase = phase,
             onRemoveItem = onRemoveItem,
+            onChooseFolder = onChooseFolder,
         )
         is ShareUploadPhase.Staging -> ShareUploadStagingContent(phase)
         ShareUploadPhase.Error -> ShareUploadMessageBody(

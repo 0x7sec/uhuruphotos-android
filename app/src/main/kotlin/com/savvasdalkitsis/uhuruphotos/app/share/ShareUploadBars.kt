@@ -43,6 +43,7 @@ import uhuruphotos_android.foundation.strings.api.generated.resources.cancel
 import uhuruphotos_android.foundation.strings.api.generated.resources.unsupported_files_skipped
 import uhuruphotos_android.foundation.strings.api.generated.resources.upload_now
 import uhuruphotos_android.foundation.strings.api.generated.resources.upload_x_items
+import uhuruphotos_android.foundation.strings.api.generated.resources.x_files
 import uhuruphotos_android.foundation.strings.api.generated.resources.x_photos
 import uhuruphotos_android.foundation.strings.api.generated.resources.x_videos
 
@@ -147,12 +148,14 @@ private fun ShareUploadSummary(phase: ShareUploadPhase.Ready) {
 
 @Composable
 private fun mediaSummaryText(items: ImmutableList<SharedPreviewItem>): String {
-    val videos = items.count { it.isVideo }
-    val photos = items.size - videos
+    val videos = items.count { it.isMedia && it.isVideo }
+    val photos = items.count { it.isMedia && !it.isVideo }
+    val files = items.count { !it.isMedia }
     val totalSize = SharedIntentParser.formatByteSize(items.sumOf { it.sizeBytes })
     return buildList {
         if (photos > 0) add(pluralStringResource(plurals.x_photos, photos, photos))
         if (videos > 0) add(pluralStringResource(plurals.x_videos, videos, videos))
+        if (files > 0) add(pluralStringResource(plurals.x_files, files, files))
         if (totalSize.isNotEmpty() && items.size > 1) add(totalSize)
     }.joinToString(" • ")
 }

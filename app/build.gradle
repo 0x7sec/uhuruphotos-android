@@ -91,6 +91,7 @@ dependencies {
             project(":feature:avatar:domain:api"),
             project(":feature:avatar:view:api"),
             project(":feature:download:domain:api"),
+            project(":feature:files:domain:api"),
             project(":feature:home:view:api"),
             project(":feature:settings:domain:api"),
             project(":feature:upload:domain:api"),

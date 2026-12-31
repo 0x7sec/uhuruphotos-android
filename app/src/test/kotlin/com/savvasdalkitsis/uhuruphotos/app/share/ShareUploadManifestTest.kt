@@ -47,9 +47,11 @@ class ShareUploadManifestTest {
     }
 
     @Test
-    fun `registers ShareUploadActivity for single and multiple image and video shares`() {
+    fun `registers ShareUploadActivity for single and multiple media and file shares`() {
         resolvesToShareUpload(Intent.ACTION_SEND, "image/jpeg")
         resolvesToShareUpload(Intent.ACTION_SEND, "video/mp4")
+        resolvesToShareUpload(Intent.ACTION_SEND, "application/pdf")
+        resolvesToShareUpload(Intent.ACTION_SEND, "*/*")
         resolvesToShareUpload(Intent.ACTION_SEND_MULTIPLE, "image/*")
         resolvesToShareUpload(Intent.ACTION_SEND_MULTIPLE, "video/*")
         resolvesToShareUpload(Intent.ACTION_SEND_MULTIPLE, "*/*")

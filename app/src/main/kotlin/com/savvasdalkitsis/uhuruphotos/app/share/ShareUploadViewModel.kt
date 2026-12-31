@@ -19,15 +19,14 @@ import android.content.ContentResolver
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.michaelbull.result.onFailure
+import com.github.michaelbull.result.onSuccess
 import com.savvasdalkitsis.uhuruphotos.feature.avatar.domain.api.usecase.AvatarUseCase
-import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.SharedMediaInput
-import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability.CanUpload
-import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability.CannotUpload
-import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability.NotSetUpWithAServer
-import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadCapability.UnableToCheck
+import com.savvasdalkitsis.uhuruphotos.feature.files.domain.api.usecase.FilesUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.usecase.SharedUploadUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.usecase.UploadUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -49,6 +49,7 @@ class ShareUploadViewModel @Inject constructor(
     private val sharedIntentParser: SharedIntentParser,
     private val uploadUseCase: UploadUseCase,
     private val sharedUploadUseCase: SharedUploadUseCase,
+    private val filesUseCase: FilesUseCase,
     private val avatarUseCase: AvatarUseCase,
 ) : ViewModel() {
 
@@ -63,6 +64,7 @@ class ShareUploadViewModel @Inject constructor(
     private var initialized = false
     private var parsedMedia: ParsedSharedMedia? = null
     private var stagingJob: Job? = null
+    private var browseJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -80,7 +82,9 @@ class ShareUploadViewModel @Inject constructor(
 
     fun handleNewIntent(intent: Intent?, contentResolver: ContentResolver) {
         stagingJob?.cancel()
+        browseJob?.cancel()
         initialized = true
+        _state.update { it.copy(folderPicker = ShareFolderPickerState()) }
         loadIntent(intent, contentResolver)
     }
 
@@ -100,30 +104,108 @@ class ShareUploadViewModel @Inject constructor(
             return
         }
         parsedMedia = ParsedSharedMedia(remaining, ready.skippedCount)
+        _state.update { it.copy(phase = ready.copy(items = remaining.toImmutableList())) }
+    }
+
+    fun openFolderPicker() {
+        val ready = _state.value.phase as? ShareUploadPhase.Ready ?: return
+        val userRoot = ready.filesUserRoot ?: return
         _state.update {
-            it.copy(phase = ready.copy(items = remaining.toImmutableList()))
+            it.copy(
+                folderPicker = ShareFolderPickerState(
+                    isOpen = true,
+                    currentPath = ready.filesDestinationPath,
+                    isLoading = true,
+                )
+            )
         }
+        loadPickerDirectory(userRoot, ready.filesDestinationPath)
+    }
+
+    fun browseFolder(relativePath: String) {
+        val userRoot = (_state.value.phase as? ShareUploadPhase.Ready)?.filesUserRoot ?: return
+        _state.update {
+            it.copy(
+                folderPicker = it.folderPicker.copy(
+                    currentPath = relativePath,
+                    isLoading = true,
+                    hasError = false,
+                )
+            )
+        }
+        loadPickerDirectory(userRoot, relativePath)
+    }
+
+    fun navigateFolderUp() {
+        val picker = _state.value.folderPicker
+        if (!picker.isOpen) return
+        val clean = picker.currentPath.trim('/')
+        if (clean.isEmpty()) {
+            closeFolderPicker()
+            return
+        }
+        val idx = clean.lastIndexOf('/')
+        browseFolder(if (idx < 0) "" else clean.substring(0, idx))
+    }
+
+    fun showCreateFolder(show: Boolean) {
+        _state.update { it.copy(folderPicker = it.folderPicker.copy(showCreateFolderDialog = show)) }
+    }
+
+    fun createFolder(name: String) {
+        val trimmed = name.trim()
+        showCreateFolder(false)
+        if (trimmed.isEmpty()) return
+        val userRoot = (_state.value.phase as? ShareUploadPhase.Ready)?.filesUserRoot ?: return
+        val parentPath = _state.value.folderPicker.currentPath
+        val nextPath = if (parentPath.isEmpty()) trimmed else "$parentPath/$trimmed"
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            _state.update {
+                it.copy(folderPicker = it.folderPicker.copy(isLoading = true, hasError = false))
+            }
+            withContext(ioDispatcher) {
+                filesUseCase.createFolder(userRoot, parentPath, trimmed)
+            }.onSuccess {
+                browseFolder(nextPath)
+            }.onFailure {
+                _state.update {
+                    it.copy(folderPicker = it.folderPicker.copy(isLoading = false, hasError = true))
+                }
+            }
+        }
+    }
+
+    fun confirmSelectedFolder() {
+        val ready = _state.value.phase as? ShareUploadPhase.Ready ?: return
+        val chosen = _state.value.folderPicker.currentPath
+        browseJob?.cancel()
+        _state.update {
+            it.copy(
+                phase = ready.copy(filesDestinationPath = chosen),
+                folderPicker = ShareFolderPickerState(),
+            )
+        }
+    }
+
+    fun closeFolderPicker() {
+        browseJob?.cancel()
+        _state.update { it.copy(folderPicker = ShareFolderPickerState()) }
     }
 
     fun startUpload() {
         val ready = _state.value.phase as? ShareUploadPhase.Ready ?: return
         if (stagingJob?.isActive == true) return
-        val inputs = ready.items.map {
-            SharedMediaInput(
-                uri = it.uri,
-                displayName = it.displayName,
-                mimeType = it.mimeType,
-                sizeBytes = it.sizeBytes,
-            )
-        }
         stagingJob = viewModelScope.launch {
-            _state.update { it.copy(phase = ShareUploadPhase.Staging(0, inputs.size)) }
+            _state.update { it.copy(phase = ShareUploadPhase.Staging(0, ready.items.size)) }
             try {
-                val result = sharedUploadUseCase.stageAndEnqueue(inputs) { completed, total ->
-                    _state.update { it.copy(phase = ShareUploadPhase.Staging(completed, total)) }
+                val (queued, failed) = withContext(ioDispatcher) {
+                    ShareUploadCapabilityResolver.enqueueAll(ready, sharedUploadUseCase, filesUseCase) { done, total ->
+                        _state.update { it.copy(phase = ShareUploadPhase.Staging(done, total)) }
+                    }
                 }
-                if (result.queuedCount > 0) {
-                    _events.tryEmit(ShareUploadEvent.Queued(result.queuedCount, result.failedCount))
+                if (queued > 0) {
+                    _events.tryEmit(ShareUploadEvent.Queued(queued, failed))
                 } else {
                     _state.update { it.copy(phase = ShareUploadPhase.Error) }
                 }
@@ -136,6 +218,10 @@ class ShareUploadViewModel @Inject constructor(
     }
 
     fun cancel() {
+        if (_state.value.folderPicker.isOpen) {
+            closeFolderPicker()
+            return
+        }
         stagingJob?.cancel()
         _events.tryEmit(ShareUploadEvent.Dismiss)
     }
@@ -143,9 +229,7 @@ class ShareUploadViewModel @Inject constructor(
     private fun loadIntent(intent: Intent?, contentResolver: ContentResolver) {
         viewModelScope.launch {
             _state.update { it.copy(phase = ShareUploadPhase.Loading) }
-            val parsed = withContext(ioDispatcher) {
-                sharedIntentParser.parse(intent, contentResolver)
-            }
+            val parsed = withContext(ioDispatcher) { sharedIntentParser.parse(intent, contentResolver) }
             parsedMedia = parsed
             if (parsed.items.isEmpty()) {
                 _state.update { it.copy(phase = ShareUploadPhase.NoSupportedMedia) }
@@ -156,15 +240,44 @@ class ShareUploadViewModel @Inject constructor(
     }
 
     private suspend fun resolveCapability(parsed: ParsedSharedMedia) {
-        val phase = when (withContext(ioDispatcher) { uploadUseCase.canUpload() }) {
-            CanUpload -> ShareUploadPhase.Ready(
-                items = parsed.items.toImmutableList(),
-                skippedCount = parsed.skippedCount,
-            )
-            CannotUpload -> ShareUploadPhase.UploadUnavailable(notAllowed = true)
-            UnableToCheck -> ShareUploadPhase.UploadUnavailable(notAllowed = false)
-            NotSetUpWithAServer -> ShareUploadPhase.NotSignedIn
+        val phase = withContext(ioDispatcher) {
+            ShareUploadCapabilityResolver.resolve(parsed, uploadUseCase, filesUseCase)
         }
         _state.update { it.copy(phase = phase) }
+    }
+
+    private fun loadPickerDirectory(userRoot: String, relativePath: String) {
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            withContext(ioDispatcher) {
+                filesUseCase.listDirectory(userRoot, relativePath)
+            }.onSuccess { dir ->
+                val folders = dir.entries
+                    .filter { it.isDirectory }
+                    .sortedBy { it.name.lowercase(Locale.US) }
+                    .map { ShareFolderEntry(it.name, it.relativePath, it.itemCount) }
+                    .toImmutableList()
+                _state.update {
+                    it.copy(
+                        folderPicker = it.folderPicker.copy(
+                            currentPath = dir.relativePath,
+                            folders = folders,
+                            isLoading = false,
+                            hasError = false,
+                        )
+                    )
+                }
+            }.onFailure {
+                _state.update {
+                    it.copy(
+                        folderPicker = it.folderPicker.copy(
+                            folders = persistentListOf(),
+                            isLoading = false,
+                            hasError = true,
+                        )
+                    )
+                }
+            }
+        }
     }
 }
