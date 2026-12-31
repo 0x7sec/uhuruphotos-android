@@ -39,6 +39,7 @@ data class DiscoverState(
     val searchSuggestions: ImmutableList<SearchSuggestion> = persistentListOf(),
     val latestQuery: String = "",
     val queryCacheKey: String = "",
+    val ocrSearchOnly: Boolean = false,
     val mapViewport: Viewport? = null,
     val mapPoints: ImmutableList<LatLon> = persistentListOf(),
 )

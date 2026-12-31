@@ -34,6 +34,6 @@ data class SearchFor(val query: String, val updateQueryCache: Boolean = false) :
             emit(DiscoverMutation.BustQueryCache(UUID.randomUUID().toString()))
         }
         uiUseCase.hideKeyboard()
-        navigator.navigateTo(SearchNavigationRoute(trimmed))
+        navigator.navigateTo(SearchNavigationRoute(trimmed, ocrOnly = state.ocrSearchOnly))
     }
 }

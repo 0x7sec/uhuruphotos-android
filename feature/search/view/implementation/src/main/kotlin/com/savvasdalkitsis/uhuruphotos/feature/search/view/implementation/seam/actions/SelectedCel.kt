@@ -30,7 +30,9 @@ data class SelectedCel(val celState: CelState) : SearchAction() {
         navigator.navigateTo(
             LightboxNavigationRoute(
                 mediaItem = celState.mediaItem,
-                lightboxSequenceDataSource = SearchResultsModel(state.query)
+                lightboxSequenceDataSource = SearchResultsModel(
+                    searchUseCase.searchCacheKey(state.query, state.ocrOnly)
+                )
             )
         )
     }

@@ -29,6 +29,16 @@ LIMIT :limit;
 getMediaItem:
 SELECT * FROM remoteMediaItemDetails WHERE remoteId = :id OR imageHash = :id LIMIT 1;
 
+searchByOcr:
+SELECT
+  COALESCE(remoteId, imageHash) AS photoId,
+  timestamp,
+  location,
+  ocrData
+FROM remoteMediaItemDetails
+WHERE ocrData IS NOT NULL
+  AND ocrData LIKE '%' || :query || '%' COLLATE NOCASE;
+
 insert:
 INSERT OR REPLACE INTO remoteMediaItemDetails VALUES ?;
 

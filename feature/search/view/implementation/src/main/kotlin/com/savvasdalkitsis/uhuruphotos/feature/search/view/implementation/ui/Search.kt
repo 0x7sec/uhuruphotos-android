@@ -23,13 +23,17 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.Collage
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.CollageDisplayActionButton
 import com.savvasdalkitsis.uhuruphotos.feature.collage.view.api.ui.state.CollageState
@@ -47,9 +51,13 @@ import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.NoContent
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.scaffold.UhuruScaffold
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.scaffold.UhuruUpNavButton
 import kotlinx.collections.immutable.persistentListOf
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
+import uhuruphotos_android.foundation.icons.api.generated.resources.ic_text_select
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.error_searching
+import uhuruphotos_android.foundation.strings.api.generated.resources.ocr_filter
 import uhuruphotos_android.foundation.strings.api.generated.resources.retry
 import uhuruphotos_android.foundation.strings.api.generated.resources.searching
 
@@ -67,6 +75,21 @@ fun SharedTransitionScope.Search(
             )
         },
         actionBarContent = {
+            if (state.query.isNotEmpty()) {
+                FilterChip(
+                    selected = state.ocrOnly,
+                    onClick = { action(SearchFor(state.query, !state.ocrOnly)) },
+                    label = { Text(stringResource(string.ocr_filter)) },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(drawable.ic_text_select),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    modifier = Modifier.padding(end = 4.dp),
+                )
+            }
             CollageDisplayActionButton(
                 onChange = { action(ChangeDisplay(it)) },
                 currentCollageDisplayState = state.searchDisplay
@@ -81,7 +104,7 @@ fun SharedTransitionScope.Search(
                     .padding(contentPadding),
             ) {
                 NoContent(string.error_searching) {
-                    Button(onClick = { action(SearchFor(state.query)) }) {
+                    Button(onClick = { action(SearchFor(state.query, state.ocrOnly)) }) {
                         Text(text = stringResource(string.retry))
                     }
                 }

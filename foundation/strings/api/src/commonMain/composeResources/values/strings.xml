@@ -557,4 +557,7 @@
     <string name="send_email">Email</string>
     <string name="call_number">Call</string>
     <string name="ocr_selected_count">%1$d/%2$d</string>
+    <string name="search_ocr_documents">Search in OCR / Documents</string>
+    <string name="search_ocr_placeholder">Search text in documents…</string>
+    <string name="ocr_filter">OCR</string>
 </resources>

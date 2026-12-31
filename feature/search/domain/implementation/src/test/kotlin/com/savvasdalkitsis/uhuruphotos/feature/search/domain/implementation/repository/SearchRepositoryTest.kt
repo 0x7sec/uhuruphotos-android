@@ -18,6 +18,8 @@ package com.savvasdalkitsis.uhuruphotos.feature.search.domain.implementation.rep
 import app.cash.sqldelight.ColumnAdapter
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.Database
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemDetails
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemDetailsQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummary
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemSummaryQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.search.SearchQueries
@@ -40,21 +42,23 @@ class SearchRepositoryTest {
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).apply {
         Database.Schema.create(this)
     }
+    private val ratingAdapter = object : ColumnAdapter<Int, Long> {
+        override fun decode(databaseValue: Long) = databaseValue.toInt()
+        override fun encode(value: Int) = value.toLong()
+    }
     private val summaryAdapter = RemoteMediaItemSummary.Adapter(
         aspectRatioAdapter = object : ColumnAdapter<Float, Double> {
             override fun decode(databaseValue: Double) = databaseValue.toFloat()
             override fun encode(value: Float) = value.toDouble()
         },
-        ratingAdapter = object : ColumnAdapter<Int, Long> {
-            override fun decode(databaseValue: Long) = databaseValue.toInt()
-            override fun encode(value: Int) = value.toLong()
-        },
+        ratingAdapter = ratingAdapter,
     )
     private val searchQueries = SearchQueries(driver, summaryAdapter)
     private val summaryQueries = RemoteMediaItemSummaryQueries(driver, summaryAdapter)
+    private val detailsQueries = RemoteMediaItemDetailsQueries(driver, RemoteMediaItemDetails.Adapter(ratingAdapter))
     private val searchService = mockk<SearchService>()
     private val preferences = mockk<Preferences>(relaxed = true)
-    private val repository = SearchRepository(searchService, searchQueries, summaryQueries, preferences)
+    private val repository = SearchRepository(searchService, searchQueries, summaryQueries, detailsQueries, preferences)
 
     @After
     fun tearDown() {
@@ -142,6 +146,78 @@ class SearchRepositoryTest {
 
         repository.addSearchToRecentSearches("  cat  ")
         verify(exactly = 1) { preferences.setStringSet("recentSearches", setOf("cat")) }
+    }
+
+    @Test
+    fun `ocr search queries documents on server, merges verified local ocr hits, and ignores json keys`() = runTest {
+        detailsQueries.insert(
+            RemoteMediaItemDetails(
+                imageHash = "local-doc-hash",
+                timestamp = "2026-03-10T10:00:00Z",
+                captions = null,
+                location = "Office",
+                thumbnailUrl = null,
+                thumbnailHeight = null,
+                thumbnailWidth = null,
+                bigThumbnailUrl = null,
+                smallThumbnailUrl = null,
+                squareThumbnailUrl = null,
+                bigSquareThumbnailUrl = null,
+                smallSquareThumbnailUrl = null,
+                tinySquareThumbnailUrl = null,
+                video = false,
+                rating = 0,
+                peopleNames = null,
+                imagePath = null,
+                remoteId = "local-doc",
+                userCaption = null,
+                things = null,
+                ocrData = """{"text":"Invoice #9001 due soon","blocks":[]}""",
+            )
+        )
+        detailsQueries.insert(
+            RemoteMediaItemDetails(
+                imageHash = "false-hit-hash",
+                timestamp = "2026-03-11T10:00:00Z",
+                captions = null,
+                location = null,
+                thumbnailUrl = null,
+                thumbnailHeight = null,
+                thumbnailWidth = null,
+                bigThumbnailUrl = null,
+                smallThumbnailUrl = null,
+                squareThumbnailUrl = null,
+                bigSquareThumbnailUrl = null,
+                smallSquareThumbnailUrl = null,
+                tinySquareThumbnailUrl = null,
+                video = false,
+                rating = 0,
+                peopleNames = null,
+                imagePath = null,
+                remoteId = "false-hit",
+                userCaption = null,
+                things = null,
+                ocrData = """{"text":"Unrelated sunset","blocks":[]}""",
+            )
+        )
+        coEvery { searchService.search("invoice", 1, true) } returns SearchResultsResponseData(
+            listOf(SearchResponse(id = "server-doc", date = "2026-03-12T08:00:00Z")),
+        )
+        coEvery { searchService.search("blocks", 1, true) } returns SearchResultsResponseData(emptyList())
+
+        repository.refreshSearch("invoice", ocrOnly = true)
+        val ocrIds = searchQueries.getSearchResults(repository.cacheKey("invoice", ocrOnly = true))
+            .executeAsList()
+            .map { it.summaryId }
+
+        assertEquals(listOf("server-doc", "local-doc"), ocrIds)
+        assertEquals(emptyList<String>(), searchQueries.getSearchResults("invoice").executeAsList().map { it.summaryId })
+
+        repository.refreshSearch("blocks", ocrOnly = true)
+        val jsonKeyIds = searchQueries.getSearchResults(repository.cacheKey("blocks", ocrOnly = true))
+            .executeAsList()
+            .map { it.summaryId }
+        assertEquals(emptyList<String>(), jsonKeyIds)
     }
 
     private fun insert(query: String, id: String) {

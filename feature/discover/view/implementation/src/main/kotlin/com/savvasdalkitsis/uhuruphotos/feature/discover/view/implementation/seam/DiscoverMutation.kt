@@ -100,4 +100,8 @@ sealed class DiscoverMutation(
     data class ChangeMapPoints(val points: List<LatLon>) : DiscoverMutation({
         it.copy(mapPoints = points.toImmutableList())
     })
+
+    data class SetOcrSearchOnly(val enabled: Boolean) : DiscoverMutation({
+        it.copy(ocrSearchOnly = enabled)
+    })
 }

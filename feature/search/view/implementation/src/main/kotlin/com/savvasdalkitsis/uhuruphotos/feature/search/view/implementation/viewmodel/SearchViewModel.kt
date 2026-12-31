@@ -34,6 +34,6 @@ internal class SearchViewModel @Inject constructor(
 ) {
 
     override fun onRouteSet(route: SearchNavigationRoute) {
-        action(SearchFor(route.query))
+        action(SearchFor(route.query, route.ocrOnly))
     }
 }

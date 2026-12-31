@@ -21,10 +21,11 @@ import com.savvasdalkitsis.uhuruphotos.foundation.result.api.SimpleResult
 import kotlinx.coroutines.flow.Flow
 
 interface SearchUseCase {
-    fun searchFor(query: String): Flow<Result<List<MediaCollectionModel>, Throwable>>
-    fun observeSearchResults(query: String): Flow<List<MediaCollectionModel>>
-    suspend fun refreshSearch(query: String): SimpleResult
-    suspend fun searchResultsFor(query: String): List<MediaCollectionModel>
+    fun searchCacheKey(query: String, ocrOnly: Boolean = false): String = query
+    fun searchFor(query: String, ocrOnly: Boolean = false): Flow<Result<List<MediaCollectionModel>, Throwable>>
+    fun observeSearchResults(query: String, ocrOnly: Boolean = false): Flow<List<MediaCollectionModel>>
+    suspend fun refreshSearch(query: String, ocrOnly: Boolean = false): SimpleResult
+    suspend fun searchResultsFor(query: String, ocrOnly: Boolean = false): List<MediaCollectionModel>
     fun getRandomSearchSuggestion(): Flow<String>
     fun getSearchSuggestions(): Flow<List<String>>
     fun getRecentTextSearches(): Flow<List<String>>

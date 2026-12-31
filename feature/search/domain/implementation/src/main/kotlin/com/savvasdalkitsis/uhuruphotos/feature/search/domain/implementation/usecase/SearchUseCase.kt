@@ -47,13 +47,16 @@ class SearchUseCase @Inject constructor(
     private val mediaUseCase: MediaUseCase,
 ) : SearchUseCase {
 
-    override suspend fun searchResultsFor(query: String): List<MediaCollectionModel> = with(mediaUseCase) {
-        toMediaCollection(searchRepository.getSearchResults(query)
+    override fun searchCacheKey(query: String, ocrOnly: Boolean): String =
+        searchRepository.cacheKey(query, ocrOnly)
+
+    override suspend fun searchResultsFor(query: String, ocrOnly: Boolean): List<MediaCollectionModel> = with(mediaUseCase) {
+        toMediaCollection(searchRepository.getSearchResults(query, ocrOnly)
             .mapNotNullValues { it.toMediaCollectionSource() })
     }
 
-    override fun observeSearchResults(query: String): Flow<List<MediaCollectionModel>> =
-        searchRepository.observeSearchResults(query)
+    override fun observeSearchResults(query: String, ocrOnly: Boolean): Flow<List<MediaCollectionModel>> =
+        searchRepository.observeSearchResults(query, ocrOnly)
             .distinctUntilChanged()
             .map { groups ->
                 with(mediaUseCase) {
@@ -62,13 +65,13 @@ class SearchUseCase @Inject constructor(
             }
             .distinctUntilChanged()
 
-    override suspend fun refreshSearch(query: String): SimpleResult =
-        searchRepository.refreshSearch(query)
+    override suspend fun refreshSearch(query: String, ocrOnly: Boolean): SimpleResult =
+        searchRepository.refreshSearch(query, ocrOnly)
 
-    override fun searchFor(query: String): Flow<Result<List<MediaCollectionModel>, Throwable>> =
-        observeSearchResults(query)
+    override fun searchFor(query: String, ocrOnly: Boolean): Flow<Result<List<MediaCollectionModel>, Throwable>> =
+        observeSearchResults(query, ocrOnly)
             .onStartWithResult {
-                refreshSearch(query)
+                refreshSearch(query, ocrOnly)
             }
 
     private fun GetSearchResults.toMediaCollectionSource() = MediaCollectionSourceModel(

@@ -30,6 +30,7 @@ interface SearchService {
     suspend fun search(
         @Query("search") query: String,
         @Query("page") page: Int = 1,
+        @Query("is_document") isDocument: Boolean? = null,
     ): SearchResultsResponseData
 
     @GET("/api/searchtermexamples/")

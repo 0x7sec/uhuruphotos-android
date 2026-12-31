@@ -117,4 +117,22 @@ class SearchForTest {
         assertEquals(1, state.clusterStates.size)
         coVerify(exactly = 1) { toaster.show(any()) }
     }
+
+    @Test
+    fun `passes ocrOnly flag through to search use case and updates state`() = runTest {
+        val searchUseCase = mockk<SearchUseCase> {
+            coEvery { addSearchToRecentSearches("passport") } returns Unit
+            every { observeSearchResults("passport", true) } returns flowOf(emptyList())
+            coEvery { refreshSearch("passport", true) } returns Ok(Unit)
+        }
+        val context = SearchActionsContext(searchUseCase, mockk(relaxed = true), mockk(relaxed = true))
+
+        val state = with(SearchFor("passport", ocrOnly = true)) { context.handle(SearchState()) }
+            .toList()
+            .fold(SearchState()) { current, mutation -> mutation.reduce(current) }
+
+        assertTrue(state.ocrOnly)
+        assertEquals("passport", state.query)
+        coVerify { searchUseCase.refreshSearch("passport", true) }
+    }
 }

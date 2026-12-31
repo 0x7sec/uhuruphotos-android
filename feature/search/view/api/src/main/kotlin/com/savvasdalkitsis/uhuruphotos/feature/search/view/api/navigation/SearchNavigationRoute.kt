@@ -19,7 +19,10 @@ import com.savvasdalkitsis.uhuruphotos.foundation.navigation.api.NavigationRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class SearchNavigationRoute(val query: String) : NavigationRoute {
+data class SearchNavigationRoute(
+    val query: String,
+    val ocrOnly: Boolean = false,
+) : NavigationRoute {
 
     override val animatePopTransitionTo: Boolean = false
 }

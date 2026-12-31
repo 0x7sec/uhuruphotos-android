@@ -31,8 +31,8 @@ sealed class SearchMutation(
             isLoading = true,
         )
     })
-    data class SetQuery(val query: String) : SearchMutation({
-        it.copy(query = query)
+    data class SetQuery(val query: String, val ocrOnly: Boolean = false) : SearchMutation({
+        it.copy(query = query, ocrOnly = ocrOnly)
     })
 
     data class ChangeSearchDisplay(val display: CollageDisplayState) : SearchMutation({

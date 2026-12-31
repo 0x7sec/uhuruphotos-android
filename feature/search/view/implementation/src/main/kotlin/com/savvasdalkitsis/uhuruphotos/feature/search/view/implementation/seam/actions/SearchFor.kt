@@ -40,7 +40,10 @@ private sealed interface SearchRefreshStatus {
     data class Completed(val result: SimpleResult) : SearchRefreshStatus
 }
 
-data class SearchFor(val query: String) : SearchAction() {
+data class SearchFor(
+    val query: String,
+    val ocrOnly: Boolean = false,
+) : SearchAction() {
     override fun SearchActionsContext.handle(
         state: SearchState
     ): Flow<Mutation<SearchState>> = flow {
@@ -48,16 +51,16 @@ data class SearchFor(val query: String) : SearchAction() {
         if (trimmed.isEmpty()) return@flow
         claimActiveSearch(currentCoroutineContext()[Job])
         emit(Loading)
-        emit(SetQuery(trimmed))
+        emit(SetQuery(trimmed, ocrOnly))
         searchUseCase.addSearchToRecentSearches(trimmed)
         val refreshStatus = flow {
             emit(SearchRefreshStatus.InFlight)
-            emit(SearchRefreshStatus.Completed(searchUseCase.refreshSearch(trimmed)))
+            emit(SearchRefreshStatus.Completed(searchUseCase.refreshSearch(trimmed, ocrOnly)))
         }
         var showedErrorToast = false
         emitAll(
             combine(
-                searchUseCase.observeSearchResults(trimmed),
+                searchUseCase.observeSearchResults(trimmed, ocrOnly),
                 refreshStatus,
             ) { results, status ->
                 val clusters = results.map { it.toCluster() }

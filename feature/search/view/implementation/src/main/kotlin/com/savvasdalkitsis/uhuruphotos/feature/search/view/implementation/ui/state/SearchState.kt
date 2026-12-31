@@ -28,6 +28,7 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 data class SearchState(
     val query: String = "",
+    val ocrOnly: Boolean = false,
     val isLoading: Boolean = true,
     val isError: Boolean = false,
     val clusterStates: ImmutableList<ClusterState> = persistentListOf(),
