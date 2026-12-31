@@ -74,6 +74,7 @@ fun SharedTransitionScope.Search(
                 contentPadding = contentPadding,
                 state = CollageState(
                     isLoading = state.isLoading,
+                    isEmpty = true,
                     clusters = state.clusterStates,
                     collageDisplayState = state.searchDisplay,
                 ),

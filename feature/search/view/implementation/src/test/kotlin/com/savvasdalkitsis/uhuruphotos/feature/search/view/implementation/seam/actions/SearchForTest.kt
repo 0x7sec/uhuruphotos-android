@@ -26,6 +26,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
@@ -34,6 +35,23 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchForTest {
+
+    @Test
+    fun `finishes a successful search with no results without showing an error`() = runTest {
+        val searchUseCase = mockk<SearchUseCase> {
+            coEvery { addSearchToRecentSearches("cat") } returns Unit
+            every { searchFor("cat") } returns flowOf(Ok(emptyList()))
+        }
+        val context = SearchActionsContext(searchUseCase, mockk(relaxed = true), mockk(relaxed = true))
+
+        val state = with(SearchFor("cat")) { context.handle(SearchState()) }
+            .toList()
+            .fold(SearchState()) { current, mutation -> mutation.reduce(current) }
+
+        assertFalse(state.isError)
+        assertFalse(state.isLoading)
+        assertTrue(state.clusterStates.isEmpty())
+    }
 
     @Test
     fun `clears an earlier empty-result error when results arrive`() = runTest {

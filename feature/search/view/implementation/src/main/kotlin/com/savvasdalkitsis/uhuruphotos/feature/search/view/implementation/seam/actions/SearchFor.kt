@@ -48,7 +48,7 @@ data class SearchFor(val query: String) : SearchAction() {
             .mapNotNull { result ->
                 val clusters = result.getOr(null)?.map { it.toCluster() }
                 when {
-                    clusters.orEmpty().isNotEmpty() -> DisplaySearchResults(clusters.orEmpty())
+                    clusters != null -> DisplaySearchResults(clusters)
                     else -> {
                         if (state.clusterStates.isNotEmpty()) {
                             toaster.show(string.error_searching)
