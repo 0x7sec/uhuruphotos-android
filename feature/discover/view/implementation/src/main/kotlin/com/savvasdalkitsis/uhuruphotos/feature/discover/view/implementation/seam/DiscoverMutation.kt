@@ -89,6 +89,13 @@ sealed class DiscoverMutation(
         it.copy(queryCacheKey = hash)
     })
 
+    data class ResetSearchQuery(val hash: String) : DiscoverMutation({
+        it.copy(
+            latestQuery = "",
+            queryCacheKey = hash,
+        )
+    })
+
     data class ShowLibrary(val showLibrary: Boolean) : DiscoverMutation({
         it.copy(showLibrary = showLibrary)
     })

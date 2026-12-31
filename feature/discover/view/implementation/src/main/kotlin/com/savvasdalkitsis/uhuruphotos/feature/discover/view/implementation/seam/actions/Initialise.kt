@@ -26,6 +26,7 @@ import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.MapViewportFitte
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.DisableSearch
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.EnableSearch
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.HideSuggestions
+import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ResetSearchQuery
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ShowPeople
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ShowPeopleUpsell
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ShowSearchSuggestions
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -55,12 +57,14 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
 import uhuruphotos_android.foundation.strings.api.generated.resources.error_refreshing_people
+import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 data object Initialise : DiscoverAction() {
     override fun DiscoverActionsContext.handle(
         state: DiscoverState
     ) = merge(
+        resetPendingSearch(state),
         showLibrary(),
         showHeatMap(),
         showFeedDisplay(),
@@ -68,6 +72,17 @@ data object Initialise : DiscoverAction() {
         showPeopleSuggestion(),
         showSearchSuggestions()
     )
+
+    private fun DiscoverActionsContext.resetPendingSearch(
+        state: DiscoverState,
+    ) = flow<DiscoverMutation> {
+        if (consumeSearchResetPending()) {
+            changeQuery("")
+            if (state.latestQuery.isNotEmpty()) {
+                emit(ResetSearchQuery(UUID.randomUUID().toString()))
+            }
+        }
+    }
 
     private fun DiscoverActionsContext.showHeatMap() = combine(
         heatMapUseCase.observeViewport(),

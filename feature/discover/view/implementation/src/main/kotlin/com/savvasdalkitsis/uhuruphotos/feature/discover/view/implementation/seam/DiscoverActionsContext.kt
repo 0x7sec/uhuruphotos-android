@@ -32,6 +32,7 @@ import usecase.ToasterUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.usecase.UiUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 class DiscoverActionsContext @Inject constructor(
@@ -52,11 +53,22 @@ class DiscoverActionsContext @Inject constructor(
 ) {
     private val _queryFilter = MutableStateFlow("")
     val queryFilter: Flow<String> get() = _queryFilter
+    private val pendingSearchReset = AtomicBoolean(false)
     private val showPeopleUpsellKey = "discoverShowPeopleUpsell"
 
     fun changeQuery(query: String) {
         _queryFilter.value = query
     }
+
+    fun markSearchResetPending() {
+        pendingSearchReset.set(true)
+    }
+
+    fun clearSearchResetPending() {
+        pendingSearchReset.set(false)
+    }
+
+    fun consumeSearchResetPending(): Boolean = pendingSearchReset.getAndSet(false)
 
     fun observeShowPeopleUpsell() = preferences.observeBoolean(showPeopleUpsellKey, true)
 

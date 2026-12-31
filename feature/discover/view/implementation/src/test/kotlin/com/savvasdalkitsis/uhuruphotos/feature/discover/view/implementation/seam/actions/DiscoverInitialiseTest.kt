@@ -38,11 +38,14 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -121,6 +124,79 @@ class DiscoverInitialiseTest {
         assertNull(state.suggestion)
         assertEquals(emptyList<Any>(), state.searchSuggestions)
         assertEquals("", state.latestQuery)
+
+        job.cancel()
+    }
+
+    @Test
+    fun `resets search query and survives cancelled exit before next initialise`() = runTest {
+        val welcome = MutableStateFlow(WelcomeStatus(LocalPermissions.RequiresPermissions(emptyList()), ServerTokenModel.ValidModel("token")))
+        val context = DiscoverActionsContext(
+            feedUseCase = mockk<FeedUseCase>(relaxed = true) {
+                every { observeFeed(any(), any()) } returns flowOf(emptyList())
+                every { observeFeedDisplay() } returns emptyFlow()
+            },
+            settingsUIUseCase = mockk<SettingsUIUseCase>(relaxed = true) {
+                every { observeShowLibrary() } returns flowOf(true)
+                every { observeSearchSuggestionsEnabledMode() } returns flowOf(false)
+            },
+            peopleUseCase = mockk<PeopleUseCase> {
+                every { observePeopleByPhotoCount() } returns flowOf(Ok(emptyList()))
+                every { observePeopleByName() } returns flowOf(emptyList())
+            },
+            serverUseCase = mockk<ServerUseCase>(relaxed = true) {
+                every { getActiveServerUrl() } returns "https://server"
+                every { getServerUrl() } returns "https://server"
+            },
+            searchUseCase = mockk<SearchUseCase> {
+                every { getRecentTextSearches() } returns flowOf(emptyList())
+                every { getSearchSuggestions() } returns flowOf(emptyList())
+                every { getRandomSearchSuggestion() } returns emptyFlow()
+            },
+            heatMapUseCase = mockk<HeatMapUseCase>(relaxed = true) {
+                every { observeViewport() } returns flowOf(TRAFALGAR_SQUARE)
+            },
+            uiUseCase = mockk(relaxed = true),
+            toaster = mockk(relaxed = true),
+            navigator = mockk(relaxed = true),
+            welcomeUseCase = mockk<WelcomeUseCase> {
+                every { observeWelcomeStatus() } returns welcome
+            },
+            userAlbumsUseCase = mockk<UserAlbumsUseCase> {
+                every { observeUserAlbums() } returns flowOf(emptyList())
+            },
+            autoAlbumsUseCase = mockk<AutoAlbumsUseCase> {
+                every { observeAutoAlbums() } returns flowOf(emptyList())
+            },
+            preferences = mockk(relaxed = true) {
+                every { observeBoolean(any(), any()) } returns flowOf(false)
+            },
+        )
+
+        context.changeQuery("certificate")
+        val initial = DiscoverState(latestQuery = "certificate", queryCacheKey = "old-key")
+        val mutations = with(ResetSearch) { context.handle(initial) }.toList()
+        val afterReset = mutations.fold(initial) { acc, mutation -> mutation.reduce(acc) }
+
+        assertEquals("", context.queryFilter.first())
+        assertEquals("", afterReset.latestQuery)
+        assertNotEquals("old-key", afterReset.queryCacheKey)
+
+        context.changeQuery("invoice")
+        val staleState = DiscoverState(latestQuery = "invoice", queryCacheKey = "stale-key")
+        with(ResetSearch) { context.handle(staleState) }
+
+        var resumedState = staleState
+        val job = launch {
+            with(Initialise) { context.handle(staleState) }.collect {
+                resumedState = it.reduce(resumedState)
+            }
+        }
+        runCurrent()
+
+        assertEquals("", context.queryFilter.first())
+        assertEquals("", resumedState.latestQuery)
+        assertNotEquals("stale-key", resumedState.queryCacheKey)
 
         job.cancel()
     }
