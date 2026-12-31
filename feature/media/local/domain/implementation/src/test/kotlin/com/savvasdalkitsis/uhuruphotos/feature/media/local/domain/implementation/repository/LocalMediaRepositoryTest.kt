@@ -64,9 +64,23 @@ class LocalMediaRepositoryTest {
 
     @Test
     fun `a full scan deletes the thumbnails of media that is not on the device any more`() = runTest {
+        every { folders.shouldScanOtherFolders() } returns true
+        coEvery { service.getPhotos() } returns listOf(photo(1))
+        coEvery { service.getVideos() } returns emptyList()
+
         underTest.refresh()
 
         verify { thumbnails.deleteAllExcept(setOf(1)) }
+    }
+
+    @Test
+    fun `camera-only scan keeps media and thumbnails from other folders`() = runTest {
+        every { queries.getExistingBucketIds(7) } returns ids(1)
+        underTest.refresh()
+
+        verify { queries.getExistingBucketIds(7) }
+        verify(exactly = 0) { queries.getExistingIds() }
+        verify(exactly = 0) { thumbnails.deleteAllExcept(any()) }
     }
 
     @Test

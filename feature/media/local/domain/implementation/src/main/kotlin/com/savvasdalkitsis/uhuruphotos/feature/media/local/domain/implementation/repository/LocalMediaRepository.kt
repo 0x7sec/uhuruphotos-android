@@ -97,20 +97,25 @@ class LocalMediaRepository @Inject constructor(
         onProgressChange: suspend (current: Int, total: Int) -> Unit = { _, _ -> },
     ) {
         val camera = localMediaFolderRepository.getDefaultLocalFolderId()
-        val cameraPhotos = (camera?.let { localMediaService.getPhotosForBucket(it) } ?: emptyList())
-        val cameraVideos = (camera?.let { localMediaService.getVideosForBucket(it) } ?: emptyList())
-
-        val photos = when {
-            localMediaFolderRepository.shouldScanOtherFolders() -> localMediaService.getPhotos() - cameraPhotos.toSet()
-            else -> emptySet()
-        }
-        val videos =  when {
-            localMediaFolderRepository.shouldScanOtherFolders() -> localMediaService.getVideos() - cameraVideos.toSet()
-            else -> emptySet()
-        }
+        val cameraPhotos = camera?.let { localMediaService.getPhotosForBucket(it) } ?: emptyList()
+        val cameraVideos = camera?.let { localMediaService.getVideosForBucket(it) } ?: emptyList()
         val cameraItems = (cameraPhotos + cameraVideos).sortedByDescending { it.dateTaken }
-        (cameraItems + photos + videos)
-            .processAndInsertItems(onProgressChange = onProgressChange)
+        if (localMediaFolderRepository.shouldScanOtherFolders()) {
+            val photos = localMediaService.getPhotos() - cameraPhotos.toSet()
+            val videos = localMediaService.getVideos() - cameraVideos.toSet()
+            (cameraItems + photos + videos)
+                .processAndInsertItems(onProgressChange = onProgressChange)
+        } else if (camera != null) {
+            cameraItems.processAndInsertItems(
+                bucketId = camera,
+                onProgressChange = onProgressChange,
+            )
+        } else {
+            cameraItems.processAndInsertItems(
+                onProgressChange = onProgressChange,
+                removeMissingItems = false,
+            )
+        }
     }
 
     private suspend fun <T : LocalMediaStoreServiceItem> List<T>.processAndInsertItems(
