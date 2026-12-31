@@ -26,5 +26,7 @@ interface UploadWorkScheduler {
         keepExisting: Boolean = false,
     )
 
+    fun scheduleSharedUploads()
+
     fun schedulePostUploadProcessing(hash: MediaItemHashModel, itemId: Long, photoId: String? = null)
 }

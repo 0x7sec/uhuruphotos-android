@@ -27,6 +27,9 @@ import com.savvasdalkitsis.uhuruphotos.foundation.upload.implementation.service.
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import javax.inject.Inject
 
 class ChunkedUploader @Inject constructor(
@@ -41,11 +44,49 @@ class ChunkedUploader @Inject constructor(
         size: Int,
         user: User,
         progress: suspend (current: Long, total: Long) -> Unit,
+    ): SimpleResult = uploadStreamInChunks(
+        totalSize = size.toLong(),
+        user = user,
+        initialOffset = uploadRepository.getOffset(item.id) ?: 0L,
+        currentUploadId = { with(uploadRepository) { uploadId(item) } },
+        onChunkUploaded = { offset, uploadId ->
+            uploadRepository.updateOffset(item.id, offset)
+            uploadRepository.setUploadId(item.id, uploadId)
+        },
+        openStream = { contentResolver.openInputStream(Uri.parse(item.contentUri))!! },
+        progress = progress,
+    )
+
+    suspend fun uploadFileInChunks(
+        file: File,
+        totalSize: Long,
+        user: User,
+        initialOffset: Long,
+        currentUploadId: () -> String,
+        onChunkUploaded: (offset: Long, uploadId: String) -> Unit,
+        progress: suspend (current: Long, total: Long) -> Unit,
+    ): SimpleResult = uploadStreamInChunks(
+        totalSize = totalSize.takeIf { it > 0L } ?: file.length(),
+        user = user,
+        initialOffset = initialOffset,
+        currentUploadId = currentUploadId,
+        onChunkUploaded = onChunkUploaded,
+        openStream = { FileInputStream(file) },
+        progress = progress,
+    )
+
+    private suspend fun uploadStreamInChunks(
+        totalSize: Long,
+        user: User,
+        initialOffset: Long,
+        currentUploadId: () -> String,
+        onChunkUploaded: (offset: Long, uploadId: String) -> Unit,
+        openStream: () -> InputStream,
+        progress: suspend (current: Long, total: Long) -> Unit,
     ): SimpleResult = runCatchingWithLog {
-        val initialOffset = uploadRepository.getOffset(item.id) ?: 0
-        contentResolver.openInputStream(Uri.parse(item.contentUri))!!.use { input ->
-            val total = (size.takeIf { it > 0 } ?: input.available()).toLong()
-            input.skip(initialOffset)
+        openStream().use { input ->
+            val total = totalSize.takeIf { it > 0L } ?: input.available().toLong()
+            skipFully(input, initialOffset)
             val chunk = ByteArray(maxChunkSize)
             var currentOffset = initialOffset
 
@@ -53,35 +94,41 @@ class ChunkedUploader @Inject constructor(
             var chunkSize: Int
             do {
                 chunkSize = input.read(chunk)
-                val uploadId = with(uploadRepository) {
-                    uploadId(item)
-                }
                 if (chunkSize > 0) {
                     val result = uploadService.uploadChunk(
                         range = contentRange(currentOffset, chunkSize, total),
-                        uploadId = MultipartBody.Part.createFormData("upload_id", uploadId),
+                        uploadId = MultipartBody.Part.createFormData("upload_id", currentUploadId()),
                         user = MultipartBody.Part.createFormData("user", user.id.toString()),
-                        offset = MultipartBody.Part.createFormData(
-                            "offset",
-                            currentOffset.toString()
-                        ),
-                        md5 = MultipartBody.Part.createFormData(
-                            "md5",
-                            ""
-                        ), // see https://docs.librephotos.com/docs/development/contribution/backend/upload/
+                        offset = MultipartBody.Part.createFormData("offset", currentOffset.toString()),
+                        md5 = MultipartBody.Part.createFormData("md5", ""),
                         chunk = MultipartBody.Part.createFormData(
-                            "file", "blob", chunk.toRequestBody(
+                            "file",
+                            "blob",
+                            chunk.toRequestBody(
                                 contentType = "application/octet-stream".toMediaType(),
                                 byteCount = chunkSize,
                             )
                         )
                     )
                     currentOffset += chunkSize
-                    uploadRepository.updateOffset(item.id, currentOffset)
-                    uploadRepository.setUploadId(item.id, result.uploadId)
+                    onChunkUploaded(currentOffset, result.uploadId)
                     progress(currentOffset, total)
                 }
             } while (chunkSize > 0)
+        }
+    }
+
+    private fun skipFully(input: InputStream, bytes: Long) {
+        var remaining = bytes
+        while (remaining > 0L) {
+            val skipped = input.skip(remaining)
+            if (skipped > 0L) {
+                remaining -= skipped
+            } else if (input.read() < 0) {
+                break
+            } else {
+                remaining -= 1L
+            }
         }
     }
 

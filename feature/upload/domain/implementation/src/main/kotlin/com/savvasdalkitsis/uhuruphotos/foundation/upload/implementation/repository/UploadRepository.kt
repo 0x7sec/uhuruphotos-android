@@ -22,9 +22,11 @@ import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions.awaitSin
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions.awaitSingleOrNull
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.upload.ProcessingMediaItems
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.upload.ProcessingMediaItemsQueries
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.upload.SharedUploadItemsQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.upload.UploadingMediaItems
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.upload.UploadingMediaItemsQueries
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.CurrentUpload
+import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.SharedUploadStatus
 import com.savvasdalkitsis.uhuruphotos.feature.upload.domain.api.model.UploadItem
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.PlainTextPreferences
 import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.Preferences
@@ -39,6 +41,7 @@ import javax.inject.Inject
 class UploadRepository @Inject constructor(
     private val uploadingMediaItemsQueries: UploadingMediaItemsQueries,
     private val processingMediaItemsQueries: ProcessingMediaItemsQueries,
+    private val sharedUploadItemsQueries: SharedUploadItemsQueries,
     @PlainTextPreferences
     private val preferences: Preferences,
     private val database: Database,
@@ -99,15 +102,27 @@ class UploadRepository @Inject constructor(
     }
 
     fun setNotProcessing(id: Long) {
-        processingMediaItemsQueries.delete(id)
+        if (id < 0L) {
+            sharedUploadItemsQueries.delete(id)
+        } else {
+            processingMediaItemsQueries.delete(id)
+        }
     }
 
     fun setProcessingError(id: Long, error: String) {
-        processingMediaItemsQueries.setError(error, id)
+        if (id < 0L) {
+            sharedUploadItemsQueries.setStatus(SharedUploadStatus.FAILED.name, error, id)
+        } else {
+            processingMediaItemsQueries.setError(error, id)
+        }
     }
 
     fun setLastResponseForProcessing(id: Long, response: String) {
-        processingMediaItemsQueries.setResponse(response, id)
+        if (id < 0L) {
+            sharedUploadItemsQueries.setStatus(SharedUploadStatus.PROCESSING.name, response, id)
+        } else {
+            processingMediaItemsQueries.setResponse(response, id)
+        }
     }
 
     private val currentUploadKey = "currentUploadKey"

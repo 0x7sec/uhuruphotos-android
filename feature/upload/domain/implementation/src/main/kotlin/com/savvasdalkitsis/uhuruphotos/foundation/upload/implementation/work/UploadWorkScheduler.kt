@@ -16,6 +16,7 @@ limitations under the License.
 package com.savvasdalkitsis.uhuruphotos.foundation.upload.implementation.work
 
 import androidx.work.BackoffPolicy
+import androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE
 import androidx.work.ExistingWorkPolicy.KEEP
 import androidx.work.ExistingWorkPolicy.REPLACE
 import androidx.work.NetworkType
@@ -43,6 +44,17 @@ class UploadWorkScheduler @Inject constructor(
             existingWorkPolicy = if (keepExisting) KEEP else REPLACE,
             networkRequirement = networkType,
             requiresCharging = requiresCharging,
+        )
+    }
+
+    override fun scheduleSharedUploads() = with(SharedUploadsWorker) {
+        log { "Will schedule upload of shared items" }
+        workScheduleUseCase.scheduleNow(
+            workName = WORK_NAME,
+            klass = SharedUploadsWorker::class,
+            existingWorkPolicy = APPEND_OR_REPLACE,
+            networkRequirement = NetworkType.CONNECTED,
+            requiresCharging = false,
         )
     }
 

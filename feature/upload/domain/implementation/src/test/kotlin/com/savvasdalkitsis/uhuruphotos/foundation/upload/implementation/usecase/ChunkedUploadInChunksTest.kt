@@ -32,10 +32,15 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 
 class ChunkedUploadInChunksTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     private val size = 2_500_000
     private val item = UploadItem(1, "content://media/1")
@@ -99,5 +104,28 @@ class ChunkedUploadInChunksTest {
         underTest.uploadInChunks(item, 0, user) { _, _ -> }
 
         assertEquals("bytes 2000000-2499999/2500000", ranges.last())
+    }
+
+    @Test
+    fun `uploads staged file chunks and resumes from persisted offset`() = runTest {
+        val file = tempFolder.newFile("staged.mp4").apply { writeBytes(ByteArray(size)) }
+        val persisted = mutableListOf<Pair<Long, String>>()
+
+        val result = underTest.uploadFileInChunks(
+            file = file,
+            totalSize = size.toLong(),
+            user = user,
+            initialOffset = 1_000_000L,
+            currentUploadId = { "up-1" },
+            onChunkUploaded = { offset, id -> persisted += offset to id },
+            progress = { current, total -> progress += current to total },
+        )
+
+        assertTrue(result.isOk)
+        assertEquals(
+            listOf("bytes 1000000-1999999/2500000", "bytes 2000000-2499999/2500000"),
+            ranges,
+        )
+        assertEquals(listOf(2_000_000L to "upload", 2_500_000L to "upload"), persisted)
     }
 }

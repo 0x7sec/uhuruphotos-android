@@ -16,8 +16,10 @@ limitations under the License.
 package com.savvasdalkitsis.uhuruphotos.foundation.upload.implementation.work
 
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE
 import androidx.work.ExistingWorkPolicy.KEEP
 import androidx.work.ExistingWorkPolicy.REPLACE
+import androidx.work.NetworkType.CONNECTED
 import androidx.work.NetworkType.UNMETERED
 import com.savvasdalkitsis.uhuruphotos.foundation.worker.api.usecase.WorkScheduleUseCase
 import io.mockk.mockk
@@ -53,5 +55,17 @@ class UploadWorkSchedulerTest {
     @Test
     fun `replaces the upload when it has to start over`() {
         assertEquals(REPLACE, scheduledPolicy(keepExisting = false))
+    }
+
+    @Test
+    fun `schedules shared uploads immediately on any connected network`() {
+        underTest.scheduleSharedUploads()
+
+        verify {
+            workScheduleUseCase.scheduleNow(
+                SharedUploadsWorker.WORK_NAME, SharedUploadsWorker::class, APPEND_OR_REPLACE,
+                any(), any(), any(), CONNECTED, false, any(), any(),
+            )
+        }
     }
 }

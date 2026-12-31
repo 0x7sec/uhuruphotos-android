@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS sharedUploadItems (
+    id INTEGER NOT NULL PRIMARY KEY,
+    displayName TEXT NOT NULL,
+    filePath TEXT NOT NULL,
+    mimeType TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    md5 TEXT NOT NULL,
+    offset INTEGER NOT NULL,
+    completed INTEGER NOT NULL,
+    uploadId TEXT NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT
+);

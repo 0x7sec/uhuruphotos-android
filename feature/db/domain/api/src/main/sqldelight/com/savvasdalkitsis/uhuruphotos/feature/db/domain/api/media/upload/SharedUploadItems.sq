@@ -1,0 +1,42 @@
+import kotlin.Boolean;
+
+CREATE TABLE sharedUploadItems (
+    id INTEGER NOT NULL PRIMARY KEY,
+    displayName TEXT NOT NULL,
+    filePath TEXT NOT NULL,
+    mimeType TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    md5 TEXT NOT NULL,
+    offset INTEGER NOT NULL,
+    completed INTEGER AS kotlin.Boolean NOT NULL,
+    uploadId TEXT NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT
+);
+
+insert:
+INSERT OR REPLACE INTO sharedUploadItems VALUES ?;
+
+getAll:
+SELECT * FROM sharedUploadItems ORDER BY id DESC;
+
+getPending:
+SELECT * FROM sharedUploadItems WHERE status = 'QUEUED' ORDER BY id DESC;
+
+get:
+SELECT * FROM sharedUploadItems WHERE id = :id;
+
+updateOffset:
+UPDATE sharedUploadItems SET offset = :offset WHERE id = :id;
+
+updateUploadId:
+UPDATE sharedUploadItems SET uploadId = :uploadId WHERE id = :id;
+
+setCompleted:
+UPDATE sharedUploadItems SET completed = 1 WHERE id = :id;
+
+setStatus:
+UPDATE sharedUploadItems SET status = :status, error = :error WHERE id = :id;
+
+delete:
+DELETE FROM sharedUploadItems WHERE id = :id;
