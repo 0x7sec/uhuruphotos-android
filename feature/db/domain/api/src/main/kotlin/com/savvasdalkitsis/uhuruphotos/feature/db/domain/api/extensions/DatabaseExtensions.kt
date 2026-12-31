@@ -17,7 +17,7 @@ package com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.extensions
 
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.Database
 
-fun Database.clearAllUserLinkedTables() {
+fun Database.clearAllUserLinkedTables() = transaction {
     remoteMediaCollectionsQueries.clearAll()
     autoAlbumQueries.clearAll()
     autoAlbumPeopleQueries.clearAll()
@@ -26,6 +26,7 @@ fun Database.clearAllUserLinkedTables() {
     peopleQueries.clearAll()
     personQueries.clearAll()
     portfolioQueries.clearAll()
+    portfolioItemsQueries.clearAll()
     remoteMediaItemDetailsQueries.clearAll()
     remoteMediaItemSummaryQueries.clearAll()
     remoteMediaTrashQueries.clear()
@@ -35,4 +36,11 @@ fun Database.clearAllUserLinkedTables() {
     userAlbumQueries.clearAll()
     userAlbumPhotosQueries.clearAll()
     userAlbumsQueries.clearAll()
+    userAlbumAdditionQueueQueries.clearAll()
+    newUserAlbumAdditionQueueQueries.clearAll()
+    sharedUploadItemsQueries.clearAll()
+    uploadingMediaItemsQueries.clearAll()
+    processingMediaItemsQueries.clearAll()
+    downloadingMediaItemsQueries.clearAll()
+    lightboxDetailsQueries.clearAll()
 }

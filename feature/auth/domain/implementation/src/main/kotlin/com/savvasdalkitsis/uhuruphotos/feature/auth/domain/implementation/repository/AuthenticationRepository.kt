@@ -97,6 +97,10 @@ class AuthenticationRepository @Inject constructor(
         encryptedPreferences.remove(keyPassword.key)
     }
 
+    fun clearUserId() {
+        preferences.remove(userKey.key)
+    }
+
     fun observeRefreshToken() =
         tokenQueries.getRefreshToken().asFlow().mapToOneOrNull(Dispatchers.IO)
 

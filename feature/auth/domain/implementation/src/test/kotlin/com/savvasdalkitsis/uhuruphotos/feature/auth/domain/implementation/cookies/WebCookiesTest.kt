@@ -78,6 +78,13 @@ class WebCookiesTest {
     }
 
     @Test
+    fun `clears all WebView cookies`() {
+        webCookies.clearAll()
+
+        verify { cookieManager.removeAllCookies(null) }
+    }
+
+    @Test
     fun `ignores cookies without a server`() {
         webCookies.setCookie(null, "")
 

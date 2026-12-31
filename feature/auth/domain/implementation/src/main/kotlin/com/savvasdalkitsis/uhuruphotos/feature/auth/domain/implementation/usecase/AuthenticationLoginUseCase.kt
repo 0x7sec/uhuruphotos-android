@@ -21,6 +21,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.model.AuthStatusM
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.model.AuthStatusModel.AuthenticatedModel
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.AuthenticationLoginUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.Credentials
+import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.implementation.cookies.WebCookies
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.implementation.repository.AuthenticationRepository
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.implementation.service.http.AuthenticationService
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.implementation.service.http.request.toAuthenticationRequestData
@@ -30,6 +31,8 @@ import com.savvasdalkitsis.uhuruphotos.foundation.coroutines.api.async
 import com.savvasdalkitsis.uhuruphotos.foundation.image.api.usecase.ImageCacheUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.lang.api.letBoth
 import com.savvasdalkitsis.uhuruphotos.foundation.log.api.runCatchingWithLog
+import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.PlainTextPreferences
+import com.savvasdalkitsis.uhuruphotos.foundation.preferences.api.Preferences
 import com.savvasdalkitsis.uhuruphotos.foundation.video.api.usecase.VideoCacheUseCase
 import com.savvasdalkitsis.uhuruphotos.foundation.worker.api.usecase.WorkScheduleUseCase
 import se.ansman.dagger.auto.AutoBind
@@ -43,6 +46,9 @@ class AuthenticationLoginUseCase @Inject constructor(
     private val imageCacheUseCase: ImageCacheUseCase,
     private val videoCacheUseCase: VideoCacheUseCase,
     private val workScheduleUseCase: WorkScheduleUseCase,
+    private val webCookies: WebCookies,
+    @PlainTextPreferences
+    private val preferences: Preferences,
 ) : AuthenticationLoginUseCase {
 
     override suspend fun login(
@@ -72,6 +78,15 @@ class AuthenticationLoginUseCase @Inject constructor(
         db.clearAllUserLinkedTables()
         imageCacheUseCase.clearAll()
         videoCacheUseCase.clearAll()
+        with(authenticationRepository) {
+            clearUsername()
+            clearPassword()
+            clearUserId()
+        }
+        webCookies.clearAll()
+        preferences.remove("recentSearches")
+        preferences.remove("searchSuggestions")
+        preferences.remove("lastFeedRefresh")
     }
 
     override suspend fun loadSavedCredentials(): Credentials? = with(authenticationRepository) {

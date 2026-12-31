@@ -13,3 +13,6 @@ SELECT :albumId, mediaId FROM newUserAlbumAdditionQueue WHERE albumName == :albu
 
 removeForName:
 DELETE FROM newUserAlbumAdditionQueue WHERE albumName == :albumName;
+
+clearAll:
+DELETE FROM newUserAlbumAdditionQueue;

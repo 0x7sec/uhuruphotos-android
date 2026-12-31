@@ -40,3 +40,6 @@ UPDATE sharedUploadItems SET status = :status, error = :error WHERE id = :id;
 
 delete:
 DELETE FROM sharedUploadItems WHERE id = :id;
+
+clearAll:
+DELETE FROM sharedUploadItems;

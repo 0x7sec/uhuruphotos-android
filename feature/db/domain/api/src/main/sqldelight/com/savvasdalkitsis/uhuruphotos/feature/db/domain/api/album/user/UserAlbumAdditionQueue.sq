@@ -12,3 +12,6 @@ SELECT mediaId FROM userAlbumAdditionQueue WHERE albumId == :albumId;
 
 remove:
 DELETE FROM userAlbumAdditionQueue WHERE albumId == :albumId AND mediaId == :mediaId;
+
+clearAll:
+DELETE FROM userAlbumAdditionQueue;

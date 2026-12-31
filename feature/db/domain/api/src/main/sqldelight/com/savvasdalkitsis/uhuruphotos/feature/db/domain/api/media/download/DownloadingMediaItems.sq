@@ -17,3 +17,6 @@ SELECT id FROM downloadingMediaItems;
 
 getAllDownloadIds:
 SELECT downloadId FROM downloadingMediaItems;
+
+clearAll:
+DELETE FROM downloadingMediaItems;

@@ -24,3 +24,6 @@ SELECT lastResponse FROM processingMediaItems WHERE id = :id;
 
 getAll:
 SELECT * FROM processingMediaItems;
+
+clearAll:
+DELETE FROM processingMediaItems;

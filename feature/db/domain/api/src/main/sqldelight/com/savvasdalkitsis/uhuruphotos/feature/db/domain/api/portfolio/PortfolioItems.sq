@@ -11,3 +11,6 @@ INSERT OR IGNORE INTO portfolioItems VALUES (:id, :folderId);
 
 remove:
 DELETE FROM portfolioItems WHERE id = :id;
+
+clearAll:
+DELETE FROM portfolioItems;

@@ -85,3 +85,6 @@ SET size = :size,
     height = :height
 WHERE
     md5 = :md5;
+
+clearAll:
+DELETE FROM lightboxDetails;

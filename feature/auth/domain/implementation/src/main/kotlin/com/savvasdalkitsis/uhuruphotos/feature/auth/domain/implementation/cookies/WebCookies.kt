@@ -37,6 +37,10 @@ class WebCookies internal constructor(
         }
     }
 
+    fun clearAll() {
+        withCookieManager { removeAllCookies(null) }
+    }
+
     private fun <T> withCookieManager(action: CookieManager.() -> T): T? = try {
         cookieManager().action()
     } catch (e: RuntimeException) {
