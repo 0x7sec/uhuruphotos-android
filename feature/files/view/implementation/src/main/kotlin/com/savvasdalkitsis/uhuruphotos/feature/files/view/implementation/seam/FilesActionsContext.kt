@@ -26,6 +26,7 @@ import com.savvasdalkitsis.uhuruphotos.foundation.navigation.api.Navigator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import usecase.ToasterUseCase
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 class FilesActionsContext @Inject constructor(
@@ -38,6 +39,8 @@ class FilesActionsContext @Inject constructor(
     @Volatile internal var activePath: String = ""
     @Volatile internal var activeSortOrder: FileSortOrder = FileSortOrder.NAME_ASC
     @Volatile internal var activeSearching: Boolean = false
+    @Volatile internal var lastSearchedQuery: String = ""
+    internal val searchSequence = AtomicLong(0L)
     fun openFileExternally(file: File, extension: String): Boolean = runCatching {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.share.fileprovider", file)
         val mime = mimeTypeFor(extension)

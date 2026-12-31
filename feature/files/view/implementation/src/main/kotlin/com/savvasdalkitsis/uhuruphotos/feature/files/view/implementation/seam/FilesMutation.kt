@@ -73,11 +73,9 @@ sealed class FilesMutation(
     })
 
     data class ShowSearchResults(
-        val query: String,
         val entries: ImmutableList<FileItemState>,
     ) : FilesMutation({
         it.copy(
-            searchQuery = query,
             entries = entries,
             isLoading = false,
             isRefreshing = false,

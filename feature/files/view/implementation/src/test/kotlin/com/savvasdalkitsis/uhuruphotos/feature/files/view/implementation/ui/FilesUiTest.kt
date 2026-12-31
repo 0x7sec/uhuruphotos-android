@@ -51,6 +51,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.ac
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ToggleFabMenu
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ToggleSearch
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.ToggleViewMode
+import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.seam.actions.UpdateSearchQuery
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.ui.state.FileItemState
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.ui.state.FileUploadItemState
 import com.savvasdalkitsis.uhuruphotos.feature.files.view.implementation.ui.state.FilesAvailabilityState
@@ -190,31 +191,13 @@ class FilesUiTest {
 
     @Test
     fun `renders grid view and search empty states`() {
-        render(
-            state = FilesState(
-                isLoading = false,
-                availability = FilesAvailabilityState.AVAILABLE,
-                userRoot = "/files/u/alice/",
-                entries = persistentListOf(folder, file),
-                isGridView = true,
-            ),
-        )
+        render(state = FilesState(isLoading = false, availability = FilesAvailabilityState.AVAILABLE, userRoot = "/files/u/alice/", entries = persistentListOf(folder, file), isGridView = true))
         composeRule.onNodeWithText("Docs").assertIsDisplayed()
         composeRule.onNodeWithText("photo.jpg").assertIsDisplayed()
         scenario.close()
 
         val actions = mutableListOf<FilesAction>()
-        render(
-            state = FilesState(
-                isLoading = false,
-                availability = FilesAvailabilityState.AVAILABLE,
-                userRoot = "/files/u/alice/",
-                searchActive = true,
-                searchQuery = "xyz",
-                entries = persistentListOf(),
-            ),
-            onAction = actions::add,
-        )
+        render(state = FilesState(isLoading = false, availability = FilesAvailabilityState.AVAILABLE, userRoot = "/files/u/alice/", searchActive = true, searchQuery = "xyz", entries = persistentListOf()), onAction = actions::add)
         composeRule.onNodeWithText("No matching files found").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Close").performClick()
         assertTrue(ToggleSearch(false) in actions)
@@ -223,24 +206,16 @@ class FilesUiTest {
     @Test
     fun `renders unavailable, unauthenticated, and offline views with recovery actions`() {
         val actions = mutableListOf<FilesAction>()
-        render(
-            state = FilesState(isLoading = false, availability = FilesAvailabilityState.UNAVAILABLE),
-        )
+        render(state = FilesState(isLoading = false, availability = FilesAvailabilityState.UNAVAILABLE))
         composeRule.onNodeWithText("File storage (Copyparty) is not enabled on this server.").assertIsDisplayed()
         scenario.close()
 
-        render(
-            state = FilesState(isLoading = false, availability = FilesAvailabilityState.UNAUTHENTICATED),
-            onAction = actions::add,
-        )
+        render(state = FilesState(isLoading = false, availability = FilesAvailabilityState.UNAUTHENTICATED), onAction = actions::add)
         composeRule.onNodeWithText("Log in").performClick()
         assertTrue(OpenServerSetup in actions)
         scenario.close()
 
-        render(
-            state = FilesState(isLoading = false, availability = FilesAvailabilityState.OFFLINE),
-            onAction = actions::add,
-        )
+        render(state = FilesState(isLoading = false, availability = FilesAvailabilityState.OFFLINE), onAction = actions::add)
         composeRule.onNodeWithText("Retry").performClick()
         assertTrue(Refresh in actions)
         scenario.close()
@@ -280,5 +255,24 @@ class FilesUiTest {
         composeRule.onNode(hasText("Delete") and hasClickAction()).performClick()
         assertTrue(ConfirmDelete(file) in actions)
         scenario.close()
+    }
+
+    @Test
+    fun `search bar preserves typed spaces and characters when state lags`() {
+        val actions = mutableListOf<FilesAction>()
+        render(
+            state = FilesState(
+                isLoading = false,
+                availability = FilesAvailabilityState.AVAILABLE,
+                userRoot = "/files/u/alice/",
+                searchActive = true,
+                searchQuery = "",
+            ),
+            onAction = actions::add,
+        )
+
+        composeRule.onNodeWithText("Search files…").performTextInput("my file")
+        composeRule.onNodeWithText("my file").assertIsDisplayed()
+        assertTrue(UpdateSearchQuery("my file") in actions)
     }
 }

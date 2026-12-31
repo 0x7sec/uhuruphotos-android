@@ -54,9 +54,13 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -250,5 +254,47 @@ class FilesActionsTest {
         assertEquals(listOf("Docs", "notes.txt"), items.map { it.name })
         val bySize = FilesStateMapper.sortItemStates(items, FileSortOrder.SIZE_DESC)
         assertEquals(listOf("Docs", "notes.txt"), bySize.map { it.name })
+    }
+
+    @Test
+    fun `UpdateSearchQuery preserves trailing space when search results arrive`() = runTest {
+        coEvery { filesUseCase.search("/files/u/alice/", "note") } returns Ok(listOf(fileEntry))
+        val searching = FilesState(
+            availability = FilesAvailabilityState.AVAILABLE,
+            userRoot = "/files/u/alice/",
+            searchActive = true,
+        )
+        actionsContext.activeSearching = true
+
+        val updated = reduce(searching, UpdateSearchQuery("note "))
+
+        assertEquals("note ", updated.searchQuery)
+        assertEquals(listOf("notes.txt"), updated.entries.map { it.name })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `stale search response is ignored after a newer query completes`() = runTest {
+        val slowFirst = CompletableDeferred<com.github.michaelbull.result.Result<List<FileEntryModel>, Throwable>>()
+        coEvery { filesUseCase.search("/files/u/alice/", "ol") } coAnswers { slowFirst.await() }
+        coEvery { filesUseCase.search("/files/u/alice/", "old") } returns Ok(listOf(fileEntry))
+        val searching = FilesState(
+            availability = FilesAvailabilityState.AVAILABLE,
+            userRoot = "/files/u/alice/",
+            searchActive = true,
+        )
+        actionsContext.activeSearching = true
+
+        val firstJob = async { with(UpdateSearchQuery("ol")) { actionsContext.handle(searching) }.toList() }
+        runCurrent()
+        val secondMutations = with(UpdateSearchQuery("old")) { actionsContext.handle(searching) }.toList()
+        slowFirst.complete(Ok(listOf(folderEntry)))
+        val firstMutations = firstJob.await()
+
+        val afterSecond = secondMutations.fold(searching) { acc, m -> m.reduce(acc) }
+        val afterLateFirst = firstMutations.filterIsInstance<FilesMutation.ShowSearchResults>()
+            .fold(afterSecond) { acc, m -> m.reduce(acc) }
+
+        assertEquals(listOf("notes.txt"), afterLateFirst.entries.map { it.name })
     }
 }
