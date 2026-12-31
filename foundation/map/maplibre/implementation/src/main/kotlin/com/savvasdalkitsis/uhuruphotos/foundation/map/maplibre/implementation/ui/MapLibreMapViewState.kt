@@ -38,6 +38,8 @@ class MapLibreMapViewState(
 ) : MapViewState {
 
     var mapView: MapView? by mutableStateOf(null)
+    internal var targetViewport: Viewport = Viewport(initialPosition, initialZoom)
+        private set
     private var bounds: Pair<LatLng, LatLng>? = null
     private var onStoppedMoving: (Viewport) -> Unit = {}
 
@@ -52,10 +54,22 @@ class MapLibreMapViewState(
     } ?: false
 
     override suspend fun centerToLocation(latLon: LatLon) = withContext(Dispatchers.Main.immediate) {
+        targetViewport = targetViewport.copy(center = latLon)
         mapView.withMap {
             cameraPosition = CameraPosition.Builder()
                 .target(latLon.toLatLng)
                 .zoom(cameraPosition.zoom)
+                .build()
+            finishedMoving()
+        }
+    }
+
+    override suspend fun moveToViewport(viewport: Viewport) = withContext(Dispatchers.Main.immediate) {
+        targetViewport = viewport
+        mapView.withMap {
+            cameraPosition = CameraPosition.Builder()
+                .target(viewport.center.toLatLng)
+                .zoom(viewport.zoom.toDouble())
                 .build()
             finishedMoving()
         }

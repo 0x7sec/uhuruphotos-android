@@ -27,6 +27,9 @@ interface MapViewState : MapViewScope {
     val initialZoom: Float
     fun contains(latLon: LatLon): Boolean
     suspend fun centerToLocation(latLon: LatLon)
+    suspend fun moveToViewport(viewport: Viewport) {
+        centerToLocation(viewport.center)
+    }
     @Composable
     fun Composition(onStoppedMoving: (Viewport) -> Unit)
 }

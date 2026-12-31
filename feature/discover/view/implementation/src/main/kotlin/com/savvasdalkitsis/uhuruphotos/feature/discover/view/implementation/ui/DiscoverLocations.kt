@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.DiscoverAction
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.actions.LoadHeatMap
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.ui.state.DiscoverState
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.MapViewportFitter
 import com.savvasdalkitsis.uhuruphotos.foundation.map.api.ui.MapView
 import com.savvasdalkitsis.uhuruphotos.foundation.map.api.ui.rememberMapViewState
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.SectionHeader
@@ -67,20 +69,29 @@ fun SharedTransitionScope.DiscoverLocations(
         SectionHeader(
             title = stringResource(string.locations)
         ) {}
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
+                .fillMaxWidth()
                 .height(180.dp)
                 .clip(MaterialTheme.shapes.large)
                 .clickable { action(LoadHeatMap) },
         ) {
             val viewport = state.mapViewport
             if (viewport != null) {
+                val fittedViewport = remember(state.mapPoints, viewport, maxWidth) {
+                    MapViewportFitter.fitViewport(
+                        points = state.mapPoints,
+                        widthDp = maxWidth.value.coerceAtLeast(200f),
+                        heightDp = 180f,
+                        paddingDp = 24f,
+                    ) ?: viewport
+                }
                 val mapViewState = rememberMapViewState(
-                    initialPosition = viewport.center,
-                    initialZoom = viewport.zoom,
+                    initialPosition = fittedViewport.center,
+                    initialZoom = fittedViewport.zoom,
                 )
-                LaunchedEffect(mapViewState, viewport.center) {
-                    mapViewState.centerToLocation(viewport.center)
+                LaunchedEffect(mapViewState, fittedViewport) {
+                    mapViewState.moveToViewport(fittedViewport)
                 }
                 MapView(
                     modifier = Modifier

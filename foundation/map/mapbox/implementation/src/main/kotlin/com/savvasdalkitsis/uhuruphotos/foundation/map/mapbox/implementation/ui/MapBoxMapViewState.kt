@@ -93,6 +93,14 @@ internal class MapBoxMapViewState(
         finishedMoving()
     }
 
+    override suspend fun moveToViewport(viewport: Viewport) = withContext(Dispatchers.Main.immediate) {
+        map?.setCamera(CameraOptions.Builder()
+            .center(viewport.center.toPoint)
+            .zoom(viewport.zoom.toDouble())
+            .build())
+        finishedMoving()
+    }
+
     fun finishedMoving() {
         map?.let {
             val coords = it.coordinateBoundsForCamera(it.cameraState.toCameraOptions())

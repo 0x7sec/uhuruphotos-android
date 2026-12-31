@@ -56,7 +56,7 @@ class DiscoverLocationsTest {
 
     private val lahore = LatLon(31.5204, 74.3587)
     private val createdViewports = mutableListOf<Viewport>()
-    private val centeredLocations = mutableListOf<LatLon>()
+    private val movedViewports = mutableListOf<Viewport>()
     private val plottedPoints = mutableListOf<List<LatLon>>()
 
     @Test
@@ -79,12 +79,13 @@ class DiscoverLocationsTest {
         assertEquals(emptyList<Viewport>(), createdViewports)
 
         state = state.copy(
-            mapViewport = Viewport(lahore, 9f),
+            mapViewport = Viewport(lahore, 3f),
             mapPoints = persistentListOf(lahore),
         )
         composeRule.waitForIdle()
 
-        assertEquals(listOf(Viewport(lahore, 9f)), createdViewports)
+        assertEquals(listOf(Viewport(lahore, 10f)), createdViewports)
+        assertEquals(listOf(Viewport(lahore, 10f)), movedViewports)
         assertEquals(listOf(listOf(lahore)), plottedPoints)
     }
 
@@ -114,7 +115,11 @@ class DiscoverLocationsTest {
         override fun contains(latLon: LatLon) = true
 
         override suspend fun centerToLocation(latLon: LatLon) {
-            centeredLocations += latLon
+            movedViewports += Viewport(latLon, initialZoom)
+        }
+
+        override suspend fun moveToViewport(viewport: Viewport) {
+            movedViewports += viewport
         }
 
         @Composable

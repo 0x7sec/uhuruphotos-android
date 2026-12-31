@@ -100,6 +100,14 @@ internal class GoogleMapViewState(
         }
     }
 
+    override suspend fun moveToViewport(viewport: Viewport) {
+        onMain {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newLatLngZoom(viewport.center.toLatLng, viewport.zoom)
+            )
+        }
+    }
+
     private val LatLng.toLatLon: LatLon
         get() = (latitude to longitude).toLatLon
 }

@@ -20,6 +20,8 @@ import com.savvasdalkitsis.uhuruphotos.feature.heatmap.view.implementation.seam.
 import com.savvasdalkitsis.uhuruphotos.feature.heatmap.view.implementation.seam.HeatMapMutation
 import com.savvasdalkitsis.uhuruphotos.feature.heatmap.view.implementation.ui.state.HeatMapState
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemsOnDeviceModel
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.LatLon
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.MapViewportFitter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -36,8 +38,17 @@ data object Load : HeatMapAction() {
         state: HeatMapState
     ) = merge(
         flow {
-            val initialViewPort = heatMapUseCase.observeViewport().first()
-            emit(HeatMapMutation.ChangeInitialMapViewPort(initialViewPort))
+            val savedViewport = heatMapUseCase.observeViewport().first()
+            val initialPoints = feedUseCase.observeFeed(FeedFetchTypeModel.ALL)
+                .first()
+                .flatMap { it.mediaItems }
+                .mapNotNull { item -> item.latLng?.let { (lat, lon) -> LatLon(lat, lon) } }
+            val initialViewport = MapViewportFitter.fitViewport(
+                points = initialPoints,
+                widthDp = 390f,
+                heightDp = 420f,
+            ) ?: savedViewport
+            emit(HeatMapMutation.ChangeInitialMapViewPort(initialViewport))
         },
         feedUseCase.observeFeed(FeedFetchTypeModel.ALL)
             .map { mediaCollections ->

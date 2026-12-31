@@ -71,10 +71,12 @@ private fun MapLibreMap.setUp(view: MapView, setup: MapLibreMapSetup) {
         val style = calmStyle(setup.palette)
         view.post { if (!view.isDestroyed) setStyle(style) { it.addMarkerImages(view.context) } }
     }
+    val viewport = setup.state.targetViewport
     cameraPosition = CameraPosition.Builder()
-        .target(setup.state.initialPosition.toLatLng)
-        .zoom(setup.state.initialZoom.toDouble())
+        .target(viewport.center.toLatLng)
+        .zoom(viewport.zoom.toDouble())
         .build()
+    setup.state.finishedMoving()
     addOnMapClickListener {
         setup.onMapClick()
         true

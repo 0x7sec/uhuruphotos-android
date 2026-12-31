@@ -21,9 +21,8 @@ import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ChangeMapPoints
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.ChangeMapViewport
 import com.savvasdalkitsis.uhuruphotos.feature.feed.domain.api.model.FeedFetchTypeModel
-import com.savvasdalkitsis.uhuruphotos.foundation.map.api.Locations.TRAFALGAR_SQUARE
 import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.LatLon
-import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.Viewport
+import com.savvasdalkitsis.uhuruphotos.foundation.map.api.model.MapViewportFitter
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.DisableSearch
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.EnableSearch
 import com.savvasdalkitsis.uhuruphotos.feature.discover.view.implementation.seam.DiscoverMutation.HideSuggestions
@@ -79,11 +78,12 @@ data object Initialise : DiscoverAction() {
             }
             .distinctUntilChanged(),
     ) { savedViewport, points ->
-        val effectiveViewport = if (savedViewport.center == TRAFALGAR_SQUARE.center && points.isNotEmpty()) {
-            Viewport(points.first(), 8f)
-        } else {
-            savedViewport
-        }
+        val effectiveViewport = MapViewportFitter.fitViewport(
+            points = points,
+            widthDp = 360f,
+            heightDp = 180f,
+            paddingDp = 24f,
+        ) ?: savedViewport
         ChangeMapViewport(effectiveViewport) andThen ChangeMapPoints(points)
     }
 
