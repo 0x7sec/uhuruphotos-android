@@ -112,7 +112,7 @@ class CopypartyApiClient @Inject constructor(
     ): Pair<List<FileEntryModel>, List<String>> {
         val baseUrl = requireBaseUrl()
         val encodedRoot = CopypartyPathEncoder.encodeFullPath(userRoot, "", trailingSlash = true)
-        val body = mapAdapter.toJson(mapOf("q" to dslQuery, "n" to 100)).toRequestBody(TEXT_PLAIN)
+        val body = mapAdapter.toJson(mapOf("q" to dslQuery, "n" to 1000)).toRequestBody(TEXT_PLAIN)
         val request = Request.Builder().url("$baseUrl$encodedRoot?srch").post(body).build()
         val parsed = okHttpClient.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()

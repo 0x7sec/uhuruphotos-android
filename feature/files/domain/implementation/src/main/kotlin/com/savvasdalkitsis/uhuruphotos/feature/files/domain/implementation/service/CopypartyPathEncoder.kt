@@ -77,10 +77,16 @@ internal object CopypartyPathEncoder {
             .map { it.replace("\"", "").replace("*", "").trim() }
             .filter { it.isNotEmpty() }
 
-    fun buildSearchQuery(rawQuery: String): String =
-        searchTokens(rawQuery).joinToString(" and ") { token ->
+    fun buildSearchQuery(rawQuery: String): String {
+        val tokens = searchTokens(rawQuery)
+        val pathQuery = tokens.joinToString(" and ") { token ->
             """(name like "*$token*" or path like "*$token*")"""
         }
+        val filenameQuery = tokens.joinToString(" or ") { token ->
+            """name like "*$token*""""
+        }
+        return "$pathQuery and ($filenameQuery)"
+    }
 
     fun matchesEntryQuery(name: String, relativePath: String, tokens: List<String>): Boolean =
         tokens.isNotEmpty() &&

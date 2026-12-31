@@ -145,6 +145,8 @@ class CopypartyApiClientTest {
             "Expected Copyparty DSL in body, got: $sentBody",
             sentBody.contains("""(name like \"*Abo*\" or path like \"*Abo*\") and (name like \"*Jaan*\" or path like \"*Jaan*\")"""),
         )
+        assertTrue("Expected filename constraint in body, got: $sentBody", sentBody.contains("and (name like"))
+        assertTrue("Expected a larger result window in body, got: $sentBody", sentBody.contains("\"n\":1000"))
         assertEquals(1, hits.size)
         assertEquals("Abo Jaan.mp3", hits.first().name)
         assertEquals("Docs/Abo Jaan.mp3", hits.first().relativePath)
