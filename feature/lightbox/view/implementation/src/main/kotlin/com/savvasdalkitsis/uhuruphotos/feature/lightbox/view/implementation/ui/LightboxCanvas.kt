@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.radusalagean.infobarcompose.InfoBar
 import com.radusalagean.infobarcompose.InfoBarMessage
@@ -42,7 +43,9 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.Login
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.RestoreMediaItem
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleOcrOverlay
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.TrashMediaItem
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.ocr.LightboxOcrTextSheet
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.DeleteFullySyncedPermissionDialog
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.view.api.ui.DeletePermissionDialog
@@ -51,6 +54,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.upload.view.api.ui.UploadErrorDia
 import com.savvasdalkitsis.uhuruphotos.feature.upload.view.api.ui.state.UploadErrorDialogModeState
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.recomposeHighlighter
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.dialogs.UpsellDialog
+import kotlinx.coroutines.launch
 
 import me.saket.telephoto.zoomable.ZoomableState
 import org.jetbrains.compose.resources.stringResource
@@ -70,20 +74,40 @@ fun SharedTransitionScope.LightboxCanvas(
     ) {
 
         val mediaItem = state.media[index]
+        val isCurrentPage = index == state.currentIndex
+        val scope = rememberCoroutineScope()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .recomposeHighlighter()
-                .verticalScroll(scrollState)
+                .verticalScroll(scrollState, enabled = !state.ocrOverlayActive)
         ) {
             Box(modifier = Modifier
                 .requiredWidth(this@BoxWithConstraints.maxWidth)
                 .requiredHeight(this@BoxWithConstraints.maxHeight)
                 .fillMaxSize()
             ) {
-                LightboxCanvasContent(mediaItem, index == state.currentIndex, zoomableState, this@LightboxCanvas, action)
+                LightboxCanvasContent(
+                    mediaItem = mediaItem,
+                    play = isCurrentPage,
+                    zoomableState = zoomableState,
+                    scope = this@LightboxCanvas,
+                    action = action,
+                    state = state,
+                    bottomInset = contentPadding.calculateBottomPadding(),
+                )
             }
-            LightboxDetailsSheet(mediaItem, state.showRestoreButton, action)
+            LightboxDetailsSheet(
+                mediaItem = mediaItem,
+                showRestoreButton = state.showRestoreButton,
+                action = action,
+                onSelectOcrOnPhoto = {
+                    scope.launch { scrollState.animateScrollTo(0) }
+                    if (!state.ocrOverlayActive) {
+                        action(ToggleOcrOverlay)
+                    }
+                },
+            )
         }
 
         Column {
@@ -140,6 +164,12 @@ fun SharedTransitionScope.LightboxCanvas(
             UpsellDialog(
                 onDismiss = { action(DismissUpsellDialog) }
             ) { action(Login) }
+        }
+        if (isCurrentPage && state.showOcrTextSheet) {
+            LightboxOcrTextSheet(
+                mediaItem = mediaItem,
+                action = action,
+            )
         }
     }
 }

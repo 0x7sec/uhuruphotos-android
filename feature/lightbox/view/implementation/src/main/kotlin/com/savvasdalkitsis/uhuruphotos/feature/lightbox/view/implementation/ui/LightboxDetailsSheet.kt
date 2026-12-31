@@ -37,6 +37,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.i
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoLocation
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoMap
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoMetadata
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoOcr
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoPeople
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoThings
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.SingleMediaItemState
@@ -47,6 +48,7 @@ fun SharedTransitionScope.LightboxDetailsSheet(
     mediaItem: SingleMediaItemState,
     showRestoreButton: Boolean,
     action: (LightboxAction) -> Unit,
+    onSelectOcrOnPhoto: () -> Unit = {},
 ) {
     Box(
         modifier = Modifier
@@ -60,6 +62,7 @@ fun SharedTransitionScope.LightboxDetailsSheet(
             LightboxBottomActionBar(mediaItem, showRestoreButton, action)
             LightboxInfoCaption(mediaItem, action)
             LightboxInfoThings(mediaItem, action)
+            LightboxInfoOcr(mediaItem, action, onSelectOcrOnPhoto)
             LightboxInfoPeople(mediaItem, action)
             LightboxInfoDateTime(mediaItem)
             LightboxInfoMap(mediaItem, action)

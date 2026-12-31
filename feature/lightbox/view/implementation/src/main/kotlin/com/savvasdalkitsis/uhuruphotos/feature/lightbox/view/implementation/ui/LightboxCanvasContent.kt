@@ -23,19 +23,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.auth.view.api.navigation.LocalServerUrl
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ExitOcrOverlay
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.FullMediaDataLoaded
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.SelectOcrBlocks
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleOcrBlockSelection
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleOcrOverlay
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleUI
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.ocr.LightboxOcrOverlay
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.ocr.LightboxOcrPill
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.SingleMediaItemState
 import com.savvasdalkitsis.uhuruphotos.foundation.image.api.ui.FullSizeImage
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.recomposeHighlighter
 import com.savvasdalkitsis.uhuruphotos.foundation.video.api.ui.Video
+import kotlinx.collections.immutable.persistentListOf
 import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.zoomable
@@ -49,7 +60,9 @@ internal fun BoxScope.LightboxCanvasContent(
     play: Boolean,
     zoomableState: ZoomableState,
     scope: SharedTransitionScope,
-    action: (LightboxAction) -> Unit
+    action: (LightboxAction) -> Unit,
+    state: LightboxState = LightboxState(),
+    bottomInset: Dp = 0.dp,
 ) = with(scope) {
     val serverUrl = LocalServerUrl.current
     val lowResUrl = remember(serverUrl, mediaItem.id) {
@@ -75,19 +88,37 @@ internal fun BoxScope.LightboxCanvasContent(
             )
         }
 
-        else -> FullSizeImage(
-            modifier = Modifier
-                .recomposeHighlighter()
-                .fillMaxSize()
-                .align(Alignment.Center),
-            mediaHash = mediaItem.id.mediaHash.hash,
-            lowResUrl = lowResUrl,
-            fullResUrl = fullResUrl,
-            onFullResImageLoaded = { action(FullMediaDataLoaded(mediaItem)) },
-            contentScale = ContentScale.Fit,
-            contentDescription = stringResource(string.photo),
-            zoomableState = rememberZoomableImageState(zoomableState),
-            onClick = { action(ToggleUI) },
-        )
+        else -> {
+            FullSizeImage(
+                modifier = Modifier
+                    .recomposeHighlighter()
+                    .fillMaxSize()
+                    .align(Alignment.Center),
+                mediaHash = mediaItem.id.mediaHash.hash,
+                lowResUrl = lowResUrl,
+                fullResUrl = fullResUrl,
+                onFullResImageLoaded = { action(FullMediaDataLoaded(mediaItem)) },
+                contentScale = ContentScale.Fit,
+                contentDescription = stringResource(string.photo),
+                zoomableState = rememberZoomableImageState(zoomableState),
+                onClick = { action(ToggleUI) },
+            )
+            LightboxOcrOverlay(
+                visible = play && state.ocrOverlayActive && mediaItem.hasOcrBlocks,
+                blocks = mediaItem.details.ocr?.blocks ?: persistentListOf(),
+                selectedBlockIds = state.selectedOcrBlockIds,
+                zoomableState = zoomableState,
+                onToggleBlock = { action(ToggleOcrBlockSelection(it)) },
+                onSelectBlocks = { action(SelectOcrBlocks(it)) },
+                onExitOverlay = { action(ExitOcrOverlay) },
+            )
+            LightboxOcrPill(
+                visible = play && mediaItem.hasOcrText && state.showUI && state.showActionsOverlay && !state.ocrOverlayActive,
+                onClick = { action(ToggleOcrOverlay) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = bottomInset + 16.dp),
+            )
+        }
     }
 }

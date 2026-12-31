@@ -17,9 +17,14 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -27,12 +32,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ContributeToPortfolio
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.DownloadOriginal
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.SetFavourite
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ToggleOcrOverlay
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.UploadToServer
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel.LOCAL_ONLY
@@ -40,16 +48,20 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruActionIcon
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruToggleableActionIcon
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import uhuruphotos_android.foundation.icons.api.generated.resources.Res.drawable
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_favourite
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_feed
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_info
 import uhuruphotos_android.foundation.icons.api.generated.resources.ic_not_favourite
+import uhuruphotos_android.foundation.icons.api.generated.resources.ic_text_select
 import uhuruphotos_android.foundation.strings.api.generated.resources.Res.string
+import uhuruphotos_android.foundation.strings.api.generated.resources.exit_select_text
 import uhuruphotos_android.foundation.strings.api.generated.resources.favourite
 import uhuruphotos_android.foundation.strings.api.generated.resources.info
 import uhuruphotos_android.foundation.strings.api.generated.resources.remove_favourite
+import uhuruphotos_android.foundation.strings.api.generated.resources.select_text
 import uhuruphotos_android.foundation.strings.api.generated.resources.show_on_feed
 
 @Composable
@@ -98,6 +110,20 @@ fun RowScope.LightboxActionBar(
             contentDescription = stringResource(syncState.contentDescription)
         )
     }
+    val scope = rememberCoroutineScope()
+    AnimatedVisibility(visible = item.hasOcrText) {
+        if (item.hasOcrText) {
+            OcrToolbarButton(
+                active = state.ocrOverlayActive && index == state.currentIndex,
+                onClick = {
+                    if (!state.ocrOverlayActive && item.hasOcrBlocks && scrollState.value > 0) {
+                        scope.launch { scrollState.animateScrollTo(0) }
+                    }
+                    action(ToggleOcrOverlay)
+                },
+            )
+        }
+    }
     AnimatedVisibility(visible = item.showFavouriteIcon && item.isFavourite != null) {
         if (item.showFavouriteIcon && item.isFavourite != null) {
             UhuruActionIcon(
@@ -112,7 +138,6 @@ fun RowScope.LightboxActionBar(
             )
         }
     }
-    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val threshold = with(density) {
         256.dp.toPx().toInt()
@@ -131,6 +156,29 @@ fun RowScope.LightboxActionBar(
             },
             icon = drawable.ic_info,
             contentDescription = stringResource(string.info),
+        )
+    }
+}
+
+@Composable
+private fun OcrToolbarButton(
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val iconTint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onBackground
+    val description = stringResource(if (active) string.exit_select_text else string.select_text)
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(containerColor),
+    ) {
+        Icon(
+            painter = painterResource(drawable.ic_text_select),
+            contentDescription = description,
+            tint = iconTint,
+            modifier = Modifier.size(24.dp),
         )
     }
 }

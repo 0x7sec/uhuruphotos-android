@@ -63,7 +63,7 @@ internal fun SharedTransitionScope.Lightbox(
         state = pagerState,
         pageSpacing = 12.dp,
         key = { page -> state.media.getOrNull(page)?.id?.value ?: page.toString() },
-        userScrollEnabled = true,
+        userScrollEnabled = !state.ocrOverlayActive,
     ) { index ->
         val zoomableState = rememberZoomableState(
             zoomSpec = ZoomSpec(maximum = ZoomLimit(factor = 3f, overzoomEffect = OverzoomEffect.RubberBanding))
@@ -82,7 +82,15 @@ internal fun SharedTransitionScope.Lightbox(
             action(ShowActionsOverlay(showingActionsOverlay))
         }
         val isCurrentPageForHandler = pagerState.currentPage == index
-        LightboxBackHandler(isCurrentPageForHandler, showingActionsOverlay, scrollState, zoomableState, action)
+        LightboxBackHandler(
+            isTrulyActivePage = isCurrentPageForHandler,
+            showingActionsOverlay = showingActionsOverlay,
+            scrollState = scrollState,
+            zoomableState = zoomableState,
+            action = action,
+            ocrOverlayActive = state.ocrOverlayActive,
+            showOcrTextSheet = state.showOcrTextSheet,
+        )
         if (!isCurrentPageForHandler) {
             LaunchedEffect(Unit) {
                 zoomableState.resetZoom(SnapSpec())

@@ -17,11 +17,15 @@ limitations under the License.
 
 package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Companion.Compact
 import androidx.compose.runtime.Composable
@@ -31,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import com.savvasdalkitsis.uhuruphotos.feature.auth.view.api.navigation.LocalServerUrl
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.UpPressed
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.ocr.LightboxOcrActionBar
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxState
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.SharedElementId
 import com.savvasdalkitsis.uhuruphotos.foundation.sharedelement.api.sharedElement
@@ -54,12 +59,28 @@ internal fun SharedTransitionScope.LightboxScaffold(
             .sharedElement(SharedElementId.imageCanvas(mediaItem.mediaHash.hash)),
         title = { },
         bottomBarContent = {
+            val showOcrBar = state.ocrOverlayActive && index == state.currentIndex
+            val showNormalBar = LocalWindowSize.current.widthSizeClass == Compact && state.showActionsOverlay
             AnimatedVisibility(
-                visible = LocalWindowSize.current.widthSizeClass == Compact && state.showActionsOverlay,
+                visible = showOcrBar || showNormalBar,
                 enter = slideInVertically(initialOffsetY = { it }),
                 exit = slideOutVertically(targetOffsetY = { it }),
             ) {
-                LightboxBottomActionBar(state.media[index], state.showRestoreButton, action)
+                AnimatedContent(
+                    targetState = showOcrBar,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "lightboxBottomBar",
+                ) { ocrActive ->
+                    if (ocrActive) {
+                        LightboxOcrActionBar(
+                            selectedCount = state.selectedOcrBlockIds.size,
+                            totalBlocks = mediaItem.details.ocr?.blocks?.size ?: 0,
+                            action = action,
+                        )
+                    } else {
+                        LightboxBottomActionBar(mediaItem, state.showRestoreButton, action)
+                    }
+                }
             }
         },
         actionBarContent = {
@@ -67,8 +88,8 @@ internal fun SharedTransitionScope.LightboxScaffold(
         },
         toolbarColor = { Color.Transparent },
         bottomBarColor = { Color.Transparent },
-        topBarDisplayed = state.showUI,
-        bottomBarDisplayed = state.showUI,
+        topBarDisplayed = state.showUI || state.ocrOverlayActive,
+        bottomBarDisplayed = state.showUI || state.ocrOverlayActive,
         navigationIcon = {
             UhuruUpNavButton { action(UpPressed) }
         },

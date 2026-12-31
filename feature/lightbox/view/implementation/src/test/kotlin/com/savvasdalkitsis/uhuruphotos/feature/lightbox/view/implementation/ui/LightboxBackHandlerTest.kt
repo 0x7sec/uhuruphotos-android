@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ExitOcrOverlay
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.HideOcrTextSheet
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -67,7 +69,12 @@ class LightboxBackHandlerTest {
         }
     }
 
-    private fun showImage(size: Float, maxZoom: Float = 2f) {
+    private fun showImage(
+        size: Float,
+        maxZoom: Float = 2f,
+        ocrOverlayActive: Boolean = false,
+        showOcrTextSheet: Boolean = false,
+    ) {
         composeRule.setContent {
             zoomableState = rememberZoomableState(ZoomSpec(maxZoomFactor = maxZoom))
             scope = rememberCoroutineScope()
@@ -81,6 +88,8 @@ class LightboxBackHandlerTest {
                 scrollState = rememberScrollState(),
                 zoomableState = zoomableState,
                 action = { actions += it },
+                ocrOverlayActive = ocrOverlayActive,
+                showOcrTextSheet = showOcrTextSheet,
             )
         }
         composeRule.waitForIdle()
@@ -219,5 +228,27 @@ class LightboxBackHandlerTest {
         swipeBack(1f)
 
         assertEquals(1.5f, scale, 0.0001f)
+    }
+
+    @Test
+    fun `exits ocr overlay on back before resetting zoom or leaving lightbox`() {
+        showImage(size = 200f, ocrOverlayActive = true)
+        zoomTo(3f)
+
+        pressBack()
+
+        assertFalse(leftLightbox)
+        assertEquals(listOf<LightboxAction>(ExitOcrOverlay), actions)
+        assertEquals(1f, zoomableState.zoomFraction)
+    }
+
+    @Test
+    fun `dismisses ocr text sheet on back before exiting overlay`() {
+        showImage(size = 200f, ocrOverlayActive = true, showOcrTextSheet = true)
+
+        pressBack()
+
+        assertFalse(leftLightbox)
+        assertEquals(listOf<LightboxAction>(HideOcrTextSheet), actions)
     }
 }

@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.ExitOcrOverlay
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.HideOcrTextSheet
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.UpPressed
 import kotlinx.coroutines.launch
@@ -47,7 +49,9 @@ internal fun LightboxBackHandler(
     showingActionsOverlay: Boolean,
     scrollState: ScrollState,
     zoomableState: ZoomableState,
-    action: (LightboxAction) -> Unit
+    action: (LightboxAction) -> Unit,
+    ocrOverlayActive: Boolean = false,
+    showOcrTextSheet: Boolean = false,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val currentAction by rememberUpdatedState(action)
@@ -55,6 +59,8 @@ internal fun LightboxBackHandler(
     val currentShowingActionsOverlay by rememberUpdatedState(showingActionsOverlay)
     val currentScrollValue by rememberUpdatedState(scrollState.value)
     val currentZoomableState by rememberUpdatedState(zoomableState)
+    val currentOcrOverlayActive by rememberUpdatedState(ocrOverlayActive)
+    val currentShowOcrTextSheet by rememberUpdatedState(showOcrTextSheet)
 
     var backGestureProgress by remember { mutableFloatStateOf(0f) }
     var peekingForScroll by remember { mutableStateOf(false) }
@@ -74,15 +80,21 @@ internal fun LightboxBackHandler(
     val scrollAnimationSpec = remember { tween<Float>(durationMillis = 250) }
 
 
-    // --- Conditions for enabling the callback ---
     val canScrollBasedOnCurrentState = !currentShowingActionsOverlay && currentScrollValue > 0
     val canZoomResetBasedOnCurrentState = currentShowingActionsOverlay && currentZoomableState.isZoomedIn
+    val isOcrInterceptActive = currentShowOcrTextSheet || currentOcrOverlayActive
     val isCallbackEnabledConditionMet =
-        (canScrollBasedOnCurrentState || canZoomResetBasedOnCurrentState) && isTrulyActivePage
+        (isOcrInterceptActive || canScrollBasedOnCurrentState || canZoomResetBasedOnCurrentState) && isTrulyActivePage
 
     val onBackPressedCallback = remember {
         object : OnBackPressedCallback(false) {
             override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                if (currentShowOcrTextSheet || currentOcrOverlayActive) {
+                    peekingForScroll = false
+                    peekingForZoomReset = false
+                    backGestureProgress = backEvent.progress
+                    return
+                }
                 val latestShowingActionsOverlay = currentShowingActionsOverlay
                 val latestScrollValue = currentScrollValue
                 val latestTransformation = currentZoomableState.contentTransformation
@@ -107,7 +119,17 @@ internal fun LightboxBackHandler(
                 backGestureProgress = backEvent.progress
             }
 
-            override fun handleOnBackPressed() { // Commit gesture
+            override fun handleOnBackPressed() {
+                if (currentShowOcrTextSheet) {
+                    currentAction(HideOcrTextSheet)
+                    resetPeekState()
+                    return
+                }
+                if (currentOcrOverlayActive) {
+                    currentAction(ExitOcrOverlay)
+                    resetPeekState()
+                    return
+                }
                 var eventConsumedByPeek = false
 
                 if (peekingForScroll) {
@@ -158,17 +180,23 @@ internal fun LightboxBackHandler(
                 backGestureProgress = 0f
             }
 
-            override fun handleOnBackCancelled() { // Cancel gesture
-                coroutineScope.launch {
-                    if (peekingForScroll) {
-                        scrollState.animateScrollTo(initialScrollOnPeek, animationSpec = scrollAnimationSpec)
-                    } else if (peekingForZoomReset) {
-                        currentZoomableState.zoomTo(
-                            zoomFactor = initialScaleOnPeek,
-                            animationSpec = zoomAnimationSpec
-                        )
+            override fun handleOnBackCancelled() {
+                if (peekingForScroll || peekingForZoomReset) {
+                    coroutineScope.launch {
+                        if (peekingForScroll) {
+                            scrollState.animateScrollTo(initialScrollOnPeek, animationSpec = scrollAnimationSpec)
+                        } else if (peekingForZoomReset) {
+                            currentZoomableState.zoomTo(
+                                zoomFactor = initialScaleOnPeek,
+                                animationSpec = zoomAnimationSpec
+                            )
+                        }
                     }
                 }
+                resetPeekState()
+            }
+
+            private fun resetPeekState() {
                 peekingForScroll = false
                 peekingForZoomReset = false
                 backGestureProgress = 0f

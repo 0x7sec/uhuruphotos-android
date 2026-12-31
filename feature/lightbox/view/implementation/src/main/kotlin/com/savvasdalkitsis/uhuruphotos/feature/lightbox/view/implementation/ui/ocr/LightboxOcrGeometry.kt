@@ -17,8 +17,15 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrBlockState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrPointState
+import me.saket.telephoto.ExperimentalTelephotoApi
+import me.saket.telephoto.zoomable.Viewport
+import me.saket.telephoto.zoomable.ZoomableContent
+import me.saket.telephoto.zoomable.ZoomableState
+import me.saket.telephoto.zoomable.spatial.CoordinateSpace
+import me.saket.telephoto.zoomable.spatial.SpatialRect
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -50,6 +57,23 @@ data class ProjectedOcrBlock(
 }
 
 object LightboxOcrGeometry {
+
+    @OptIn(ExperimentalTelephotoApi::class)
+    fun imageViewportBounds(zoomableState: ZoomableState): Rect {
+        val transformation = zoomableState.contentTransformation
+        val size = transformation.contentSize
+        if (!transformation.isSpecified || size == Size.Unspecified || size.width <= 0f || size.height <= 0f) {
+            return with(zoomableState.coordinateSystem) {
+                contentBounds.rectIn(CoordinateSpace.Viewport)
+            }
+        }
+        return with(zoomableState.coordinateSystem) {
+            SpatialRect(
+                rect = Rect(Offset.Zero, size),
+                space = CoordinateSpace.ZoomableContent,
+            ).rectIn(CoordinateSpace.Viewport)
+        }
+    }
 
     fun projectBlocks(
         blocks: List<LightboxOcrBlockState>,
