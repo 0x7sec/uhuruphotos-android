@@ -40,6 +40,8 @@ data class LightboxDetailsState(
     val hash: String? = null,
     val peopleInMediaItem: ImmutableList<PersonState> = persistentListOf(),
     val searchCaptions: ImmutableSet<String> = persistentSetOf(),
+    val userCaption: String? = null,
+    val things: ImmutableSet<String> = persistentSetOf(),
     val size: String? = null,
     val fStop: String? = null,
     val shutterSpeed: String? = null,
@@ -94,6 +96,8 @@ fun LightboxDetailsModel.toLightboxDetailsState(serverUrl: String) = LightboxDet
                 }
             }.toImmutableList(),
         searchCaptions = searchCaptions.toImmutableSet(),
+        userCaption = userCaption,
+        things = things.toImmutableSet(),
         size = size,
         fStop = exifData.fStop,
         shutterSpeed = exifData.shutterSpeed,

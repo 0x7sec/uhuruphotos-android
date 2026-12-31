@@ -31,12 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoCaption
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoDateTime
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoGps
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoLocation
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoMap
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoMetadata
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoPeople
+import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info.LightboxInfoThings
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.SingleMediaItemState
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.insets.insetsBottom
 
@@ -52,23 +54,20 @@ fun SharedTransitionScope.LightboxDetailsSheet(
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .padding(16.dp)
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-                modifier = Modifier
-                    .padding(16.dp)
-            ) {
-                LightboxBottomActionBar(mediaItem, showRestoreButton, action)
-                LightboxInfoDateTime(mediaItem)
-                LightboxInfoPeople(mediaItem, action)
-                LightboxInfoMap(mediaItem, action)
-                LightboxInfoLocation(mediaItem)
-                LightboxInfoGps(mediaItem, action)
-                LightboxSearchCaptions(mediaItem, action)
-                LightboxInfoMetadata(mediaItem, action)
+            LightboxBottomActionBar(mediaItem, showRestoreButton, action)
+            LightboxInfoCaption(mediaItem, action)
+            LightboxInfoThings(mediaItem, action)
+            LightboxInfoPeople(mediaItem, action)
+            LightboxInfoDateTime(mediaItem)
+            LightboxInfoMap(mediaItem, action)
+            LightboxInfoLocation(mediaItem)
+            LightboxInfoGps(mediaItem, action)
+            LightboxInfoMetadata(mediaItem, action)
 
-                Spacer(modifier = Modifier.height(insetsBottom()))
-            }
+            Spacer(modifier = Modifier.height(insetsBottom()))
         }
     }
 }

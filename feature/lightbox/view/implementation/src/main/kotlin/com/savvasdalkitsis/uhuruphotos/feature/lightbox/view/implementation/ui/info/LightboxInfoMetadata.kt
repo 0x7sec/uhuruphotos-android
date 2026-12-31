@@ -16,12 +16,20 @@ limitations under the License.
 package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.info
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,7 +41,6 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.LightboxAction
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.seam.actions.Refresh
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.SingleMediaItemState
-import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.SectionHeader
 import com.savvasdalkitsis.uhuruphotos.foundation.ui.api.ui.icon.UhuruActionIcon
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
@@ -57,75 +64,98 @@ import uhuruphotos_android.foundation.strings.api.generated.resources.nothing_he
 @Composable
 internal fun LightboxInfoMetadata(
     mediaItem: SingleMediaItemState,
-    action: (LightboxAction) -> Unit
+    action: (LightboxAction) -> Unit,
 ) {
-    Column(
-        verticalArrangement = spacedBy(8.dp)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        SectionHeader(
-            title = stringResource(string.details)
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            ) {
-                if (mediaItem.loadingDetails) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .align(Alignment.Center)
-                    )
-                } else {
-                    UhuruActionIcon(
-                        modifier = Modifier
-                            .align(Alignment.Center),
-                        iconModifier = Modifier.alpha(0.6f),
-                        onClick = { action(Refresh) },
-                        icon = drawable.ic_refresh,
-                    )
-                }
+            MetadataHeader(mediaItem.loadingDetails, action)
+            HorizontalDivider()
+            MetadataEntries(mediaItem, action)
+        }
+    }
+}
+
+@Composable
+private fun MetadataHeader(
+    loading: Boolean,
+    action: (LightboxAction) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(string.details),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Box(modifier = Modifier.sizeIn(minWidth = 36.dp, minHeight = 36.dp)) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .align(Alignment.Center)
+                )
+            } else {
+                UhuruActionIcon(
+                    modifier = Modifier.align(Alignment.Center),
+                    iconModifier = Modifier.alpha(0.7f),
+                    onClick = { action(Refresh) },
+                    icon = drawable.ic_refresh,
+                )
             }
         }
-        mediaItem.details.wh?.let { (w, h) -> "$w x $h" }
-            .Entry(drawable.ic_image_aspect_ratio, action)
-        mediaItem.details.megapixels
-            .Entry(drawable.ic_aspect_ratio, action)
-        mediaItem.details.size
-            .Entry(drawable.ic_save, action)
-        mediaItem.details.camera
-            .Entry(drawable.ic_camera, action)
-        mediaItem.details.fStop
-            .Entry(drawable.ic_lens, action)
-        mediaItem.details.shutterSpeed
-            .Entry(drawable.ic_shutter_speed, action)
-        mediaItem.details.focalLength
-            .Entry(drawable.ic_videocam, action)
-        mediaItem.details.focalLength35Equivalent
-            .Entry(drawable.ic_camera_roll, action)
-        mediaItem.details.isoSpeed
-            .Entry(drawable.ic_iso, action)
-        mediaItem.details.hash
-            ?.Entry(drawable.ic_fingerprint, action)
-        mediaItem.details.localPaths.forEach {
-            it.Entry(drawable.ic_file_tree, action)
-        }
-        if (mediaItem.details.isEmpty) {
-            Text(stringResource(string.nothing_here_yet))
-        }
+    }
+}
+
+@Composable
+private fun MetadataEntries(
+    mediaItem: SingleMediaItemState,
+    action: (LightboxAction) -> Unit,
+) {
+    val details = mediaItem.details
+    details.wh?.let { (w, h) -> "$w × $h" }.Entry(drawable.ic_image_aspect_ratio, action)
+    details.megapixels.Entry(drawable.ic_aspect_ratio, action)
+    details.size.Entry(drawable.ic_save, action)
+    details.camera.Entry(drawable.ic_camera, action)
+    details.fStop.Entry(drawable.ic_lens, action)
+    details.shutterSpeed.Entry(drawable.ic_shutter_speed, action)
+    details.focalLength.Entry(drawable.ic_videocam, action)
+    details.focalLength35Equivalent.Entry(drawable.ic_camera_roll, action)
+    details.isoSpeed.Entry(drawable.ic_iso, action)
+    details.hash?.Entry(drawable.ic_fingerprint, action)
+    details.localPaths.forEach { it.Entry(drawable.ic_file_tree, action) }
+    if (details.isEmpty) {
+        Text(
+            text = stringResource(string.nothing_here_yet),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
 private fun String?.Entry(
     icon: DrawableResource,
-    action: (LightboxAction) -> Unit
+    action: (LightboxAction) -> Unit,
 ) {
     this?.let {
         LightboxInfoIconEntry(
             modifier = Modifier.clickable { action(ClickedOnDetailsEntry(it)) },
             icon = icon,
         ) {
-            Text(text = it, textAlign = TextAlign.Start)
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Start,
+            )
         }
     }
 }

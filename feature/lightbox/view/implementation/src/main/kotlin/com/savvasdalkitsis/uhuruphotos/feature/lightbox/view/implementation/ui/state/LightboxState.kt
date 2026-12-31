@@ -83,6 +83,7 @@ data class SingleMediaItemState(
     val addToPortfolioIconEnabled: Boolean = false,
     val inPortfolio: Boolean = false,
     val loadingDetails: Boolean = false,
+    val savingCaption: Boolean = false,
     val mediaItemSyncState: MediaItemSyncStateModel? = null,
     val showEditApps: ImmutableList<ResolveInfo> = persistentListOf(),
     val details: LightboxDetailsState = LightboxDetailsState(),

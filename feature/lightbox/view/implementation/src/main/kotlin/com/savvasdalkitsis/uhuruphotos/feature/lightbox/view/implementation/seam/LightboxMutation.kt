@@ -73,6 +73,12 @@ sealed class LightboxMutation(
         }
     })
 
+    data class SavingCaption(val id: MediaIdModel<*>, val saving: Boolean) : LightboxMutation({
+        it.copyItem(id) { photoState ->
+            photoState.copy(savingCaption = saving)
+        }
+    })
+
     data object ShowInfo : LightboxMutation({
         it.copy(infoSheetHidden = false)
     })

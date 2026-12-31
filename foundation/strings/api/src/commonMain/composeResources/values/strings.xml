@@ -530,4 +530,8 @@
     <string name="no_subfolders">No subfolders here</string>
     <string name="destination_photos_feed">Photos &amp; videos → LibrePhotos Feed</string>
     <string name="destination_up_files">Other files → UP Files</string>
+    <string name="caption">Caption</string>
+    <string name="add_a_caption">Add a caption</string>
+    <string name="things">Things</string>
+    <string name="error_saving_caption">Could not save caption</string>
 </resources>
