@@ -46,12 +46,17 @@ import com.savvasdalkitsis.uhuruphotos.foundation.result.api.SimpleResult
 import com.savvasdalkitsis.uhuruphotos.foundation.upload.implementation.model.uploadId
 import com.savvasdalkitsis.uhuruphotos.foundation.upload.implementation.repository.UploadRepository
 import com.savvasdalkitsis.uhuruphotos.foundation.upload.implementation.service.http.UploadService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import okhttp3.MultipartBody.Part.Companion.createFormData
 import se.ansman.dagger.auto.AutoBind
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @AutoBind
 class UploadUseCase @Inject constructor(
     private val siteUseCase: SiteUseCase,
@@ -65,8 +70,23 @@ class UploadUseCase @Inject constructor(
     private val welcomeUseCase: WelcomeUseCase,
 ) : UploadUseCase {
 
-    override fun observeSingleCanUpload(): Flow<UploadCapability> = flow {
-        emit(canUpload())
+    override fun observeSingleCanUpload(): Flow<UploadCapability> =
+        welcomeUseCase.observeWelcomeStatus().flatMapLatest {
+            flow {
+                var retryDelayMillis = INITIAL_CAPABILITY_RETRY_MILLIS
+                while (true) {
+                    val capability = canUpload()
+                    emit(capability)
+                    if (capability != UnableToCheck) break
+                    delay(retryDelayMillis)
+                    retryDelayMillis = (retryDelayMillis * 2).coerceAtMost(MAX_CAPABILITY_RETRY_MILLIS)
+                }
+            }
+        }.distinctUntilChanged()
+
+    private companion object {
+        const val INITIAL_CAPABILITY_RETRY_MILLIS = 5_000L
+        const val MAX_CAPABILITY_RETRY_MILLIS = 60_000L
     }
 
     override suspend fun canUpload(): UploadCapability =
