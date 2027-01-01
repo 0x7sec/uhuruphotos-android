@@ -23,10 +23,12 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemHashModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemInstanceModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel.SYNCED
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.usecase.MediaUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.portfolio.domain.api.usecase.PortfolioUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.uploads.domain.api.usecase.UploadsUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.welcome.domain.api.usecase.WelcomeUseCase
+import com.savvasdalkitsis.uhuruphotos.foundation.group.api.model.Group
 import com.savvasdalktsis.uhuruphotos.feature.download.domain.api.usecase.DownloadUseCase
 import io.mockk.every
 import io.mockk.mockk
@@ -103,6 +105,100 @@ class FeedUseCaseLocalMediaTest {
                 displayTitle = "day1",
             ),
         )
+    }
+
+    @Test
+    fun `matches a remote photo with a restored copy in an unpublished folder without listing unrelated items`() = runTest {
+        val restoredHash = MediaItemHashModel.fromRemoteMediaHash("restoredHash", 0)
+        val restoredCopy = MediaItemInstanceModel(
+            id = MediaIdModel.LocalIdModel(10, 200, false, "content://media/10", "", restoredHash),
+            mediaHash = restoredHash,
+            displayDayDate = "today",
+        )
+        val unrelatedLocal = localMediaItem(11, "today")
+        feedRepository.returnsRemoteFeed("day1" to listOf(mediaItem("1", hash = "restoredHash")))
+        mediaUseCase.returnsLocalMedia(
+            primaryFolder = localFolder(100) to emptyList(),
+            mediaFolders = listOf(localFolder(200) to listOf(restoredCopy, unrelatedLocal)),
+        )
+
+        underTest.observeFeed(FeedFetchTypeModel.ALL, false).test {
+            val collections = awaitItem()
+            assertEquals(
+                listOf(
+                    MediaCollectionModel(
+                        id = "day1",
+                        mediaItems = listOf(
+                            mediaGroup(
+                                mediaItem(remote("1", hash = "restoredHash"), "day1").copy(mediaHash = restoredHash),
+                                restoredCopy,
+                            )
+                        ),
+                        displayTitle = "day1",
+                    )
+                ),
+                collections,
+            )
+            assertEquals(SYNCED, collections.single().mediaItems.single().id.syncState)
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun `matches a remote photo with both primary and unpublished local copies without duplicating primary`() = runTest {
+        val sharedHash = MediaItemHashModel.fromRemoteMediaHash("sharedHash", 0)
+        val primaryCopy = MediaItemInstanceModel(
+            id = MediaIdModel.LocalIdModel(10, 100, false, "content://media/10", "", sharedHash),
+            mediaHash = sharedHash,
+            displayDayDate = "day2",
+        )
+        val restoredCopy = MediaItemInstanceModel(
+            id = MediaIdModel.LocalIdModel(11, 200, false, "content://media/11", "", sharedHash),
+            mediaHash = sharedHash,
+            displayDayDate = "day3",
+        )
+        feedRepository.returnsRemoteFeed("day1" to listOf(mediaItem("1", hash = "sharedHash")))
+        mediaUseCase.returnsLocalMedia(
+            primaryFolder = localFolder(100) to listOf(primaryCopy),
+            mediaFolders = listOf(localFolder(200) to listOf(restoredCopy)),
+        )
+
+        assertFeed(
+            MediaCollectionModel(
+                id = "day1",
+                mediaItems = listOf(
+                    mediaGroup(
+                        mediaItem(remote("1", hash = "sharedHash"), "day1").copy(mediaHash = sharedHash),
+                        primaryCopy,
+                        restoredCopy,
+                    )
+                ),
+                displayTitle = "day1",
+            )
+        )
+    }
+
+    @Test
+    fun `matches an undated remote photo with a dated restored local copy`() = runTest {
+        val restoredHash = MediaItemHashModel.fromRemoteMediaHash("undatedHash", 0)
+        val restoredCopy = MediaItemInstanceModel(
+            id = MediaIdModel.LocalIdModel(12, 200, false, "content://media/12", "", restoredHash),
+            mediaHash = restoredHash,
+            displayDayDate = "today",
+        )
+        every {
+            feedRepository.observeRemoteMediaCollectionsByDate(FeedFetchTypeModel.ONLY_WITHOUT_DATES, false)
+        } returns flowOf(Group(mapOf("" to listOf(mediaItem("1", hash = "undatedHash")))))
+        mediaUseCase.returnsLocalMedia(
+            primaryFolder = localFolder(100) to emptyList(),
+            mediaFolders = listOf(localFolder(200) to listOf(restoredCopy)),
+        )
+
+        underTest.observeFeed(FeedFetchTypeModel.ONLY_WITHOUT_DATES, false).test {
+            val collections = awaitItem()
+            assertEquals(SYNCED, collections.single().mediaItems.single().id.syncState)
+            awaitComplete()
+        }
     }
 
     private suspend fun assertFeed(vararg collections: MediaCollectionModel) {

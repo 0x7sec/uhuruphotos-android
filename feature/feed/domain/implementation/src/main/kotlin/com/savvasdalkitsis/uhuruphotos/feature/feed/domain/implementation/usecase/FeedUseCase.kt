@@ -160,12 +160,12 @@ internal class FeedUseCase @Inject constructor(
                 .filter { it.folderId !in publishedFolderIds }
                 .map(PortfolioItems::id)
             when (itemsOnDevice) {
-                is FoundModel -> itemsOnDevice.filteredWith(
+                is FoundModel -> itemsOnDevice.splitForFeed(
                     publishedFolderIds,
                     publishedItemsNotInPublishedFolders,
                     feedFetchTypeModel,
                 )
-                else -> emptyList()
+                else -> FeedLocalMedia.Empty
             }
         }
 
@@ -193,20 +193,29 @@ internal class FeedUseCase @Inject constructor(
             }.initialize()
         )
 
-    private fun FoundModel.filteredWith(
+    private fun FoundModel.splitForFeed(
         publishedFolderIds: Set<Int>,
         publishedItemsIds: List<Long>,
         feedFetchTypeModel: FeedFetchTypeModel
-    ): List<MediaItemModel> {
+    ): FeedLocalMedia {
         val primaryFolderItems = primaryFolder?.second ?: emptyList()
+        val allFolderItems = mediaFolders.flatMap { (_, items) -> items }
         val publishedFoldersItems = mediaFolders.filter { (folder, _) ->
             folder.id in publishedFolderIds
         }.flatMap { (_, mediaItems) -> mediaItems }
-        val publishedItems = mediaFolders.flatMap { (_, items) -> items }
+        val publishedItems = allFolderItems
             .filter { it.id.value in publishedItemsIds }
-        return (primaryFolderItems + publishedFoldersItems + publishedItems)
+        val feedItems = (primaryFolderItems + publishedFoldersItems + publishedItems)
             .distinctBy { it.id }
             .filter(feedFetchTypeModel)
+        val feedItemIds = feedItems.mapTo(HashSet(feedItems.size)) { it.id }
+        val extraMatchingItems = (primaryFolderItems + allFolderItems)
+            .filter { it.id !in feedItemIds }
+            .distinctBy { it.id }
+        return FeedLocalMedia(
+            feedItems = feedItems,
+            extraMatchingItems = extraMatchingItems,
+        )
     }
 
     private fun List<MediaItemModel>.filter(

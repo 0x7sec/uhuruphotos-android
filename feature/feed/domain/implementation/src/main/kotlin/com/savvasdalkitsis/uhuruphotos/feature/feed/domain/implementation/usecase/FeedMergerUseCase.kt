@@ -24,7 +24,7 @@ import java.io.Serializable
 
 internal class FeedMergerUseCase(
     private val allRemoteDays: Sequence<MediaCollectionModel>,
-    private val allLocalMedia: List<MediaItemModel>,
+    private val allLocalMedia: FeedLocalMedia,
     private val mediaBeingDownloaded: Set<String>,
     mediaInFlight: LocalMediaInFlight,
 ) {

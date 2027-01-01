@@ -17,6 +17,8 @@ package com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.sea
 
 import com.github.michaelbull.result.Ok
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.feed.domain.api.model.FeedFetchTypeModel
+import com.savvasdalkitsis.uhuruphotos.feature.feed.domain.api.usecase.FeedUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.domain.api.model.LightboxDetailsModel
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.domain.api.usecase.LightboxUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.api.model.LightboxSequenceDataSourceModel
@@ -38,6 +40,9 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemGroupModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemHashModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemInstanceModel
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel.DOWNLOADING
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel.REMOTE_ONLY
+import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemSyncStateModel.SYNCED
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.LocalMediaFolder
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
 import com.savvasdalkitsis.uhuruphotos.feature.portfolio.domain.api.usecase.PortfolioUseCase
@@ -47,9 +52,13 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,5 +169,64 @@ class LoadMediaItemTest {
         coVerify(timeout = 2000) {
             lightboxUseCase.refreshMediaDetails(GroupIdModel(listOf(remoteId, localId), false, hash), hash)
         }
+    }
+
+    @Test
+    fun `updates lightbox sync icon from remote only to synced after restoring a feed photo`() = runTest {
+        val remoteId = remote(isVideo = false)
+        val localId = local(isVideo = false)
+        val feedFlow = MutableStateFlow(
+            listOf(MediaCollectionModel("day", listOf(MediaItemInstanceModel(remoteId, hash)), "Today"))
+        )
+        val feedUseCase: FeedUseCase = mockk {
+            every { observeFeed(FeedFetchTypeModel.ONLY_WITH_DATES, false) } returns feedFlow
+        }
+        val serverUseCase: ServerUseCase = mockk {
+            every { observeMaybeServerUrl() } returns flowOf("https://photos.example.com")
+        }
+        val lightboxUseCase: LightboxUseCase = mockk {
+            every { observeLightboxItemDetails(hash) } returns flowOf(LightboxDetailsModel())
+            coEvery { refreshMediaDetails(any(), hash) } returns Ok(Unit)
+        }
+        val resolvedContext: LightboxActionsContext = mockk(relaxed = true) {
+            every { currentMediaId } returns MutableSharedFlow(1)
+            every { this@mockk.feedUseCase } returns feedUseCase
+            every { this@mockk.serverUseCase } returns serverUseCase
+            every { this@mockk.lightboxUseCase } returns lightboxUseCase
+            every { any<List<SingleMediaItemState>>().find(any()) } answers {
+                val list = firstArg<List<SingleMediaItemState>>()
+                val target = secondArg<MediaIdModel<*>>()
+                val idx = list.indexOfFirst { it.id.matches(target) }
+                if (idx >= 0) idx to list[idx] else null
+            }
+        }
+        val emissions = mutableListOf<ShowMedia>()
+        val collector = launch {
+            with(LoadMediaItem(remoteId, hash, FeedModel)) {
+                resolvedContext.handle(mockk())
+            }.filterIsInstance<ShowMedia>().take(4).toList(emissions)
+        }
+        testScheduler.runCurrent()
+        feedFlow.value = listOf(
+            MediaCollectionModel("day", listOf(MediaItemInstanceModel(remoteId.toDownloading(), hash)), "Today")
+        )
+        testScheduler.runCurrent()
+        feedFlow.value = listOf(
+            MediaCollectionModel(
+                "day",
+                listOf(
+                    MediaItemGroupModel(
+                        remoteInstance = MediaItemInstanceModel(remoteId, hash),
+                        localInstances = setOf(MediaItemInstanceModel(localId, hash)),
+                    )
+                ),
+                "Today",
+            )
+        )
+        collector.join()
+
+        val states = emissions.map { it.mediaItemStates[it.index] }
+        assertEquals(listOf(REMOTE_ONLY, REMOTE_ONLY, DOWNLOADING, SYNCED), states.map { it.mediaItemSyncState })
+        assertTrue(states.last().showEditIcon)
     }
 }

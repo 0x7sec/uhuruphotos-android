@@ -18,17 +18,27 @@ package com.savvasdalkitsis.uhuruphotos.feature.feed.domain.implementation.useca
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemHashModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaItemModel
 
-internal class RemainingLocalMedia(private val media: List<MediaItemModel>) {
+internal class RemainingLocalMedia(localMedia: FeedLocalMedia) {
 
     private data class ContentKey(val hash: MediaItemHashModel, val isVideo: Boolean)
 
+    private val media = localMedia.feedItems
     private val taken = BooleanArray(media.size)
     private val byContent = media.indices.groupBy { media[it].contentKey }
+    private val extraByContent = localMedia.extraMatchingItems.groupBy { it.contentKey }
     private val byDay = media.indices.groupBy { media[it].displayDayDate }
 
     private val MediaItemModel.contentKey get() = ContentKey(mediaHash, id.isVideo)
 
-    fun takeSameContentAs(item: MediaItemModel): Set<MediaItemModel> = take(byContent[item.contentKey])
+    fun takeSameContentAs(item: MediaItemModel): Set<MediaItemModel> {
+        val fromFeed = take(byContent[item.contentKey])
+        val fromExtra = extraByContent[item.contentKey]
+        return when {
+            fromExtra.isNullOrEmpty() -> fromFeed
+            fromFeed.isEmpty() -> fromExtra.toSet()
+            else -> fromFeed + fromExtra
+        }
+    }
 
     fun takeFromDay(day: String): Set<MediaItemModel> = take(byDay[day])
 
