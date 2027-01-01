@@ -29,6 +29,7 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import com.github.michaelbull.result.onFailure
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.AuthenticationHeadersUseCase
+import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.AuthenticationUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.RemoteIdModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.usecase.MediaUseCase
@@ -48,7 +49,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import se.ansman.dagger.auto.AutoBind
-import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -60,6 +60,7 @@ internal class DownloadUseCase @Inject constructor(
     private val downloadingRepository: DownloadingRepository,
     private val mediaUseCase: MediaUseCase,
     private val remoteMediaUseCase: RemoteMediaUseCase,
+    private val authenticationUseCase: AuthenticationUseCase,
     private val authenticationHeadersUseCase: AuthenticationHeadersUseCase,
     private val serverUseCase: ServerUseCase,
 ): DownloadUseCase {
@@ -92,24 +93,28 @@ internal class DownloadUseCase @Inject constructor(
 
     private suspend fun queueDownload(id: RemoteIdModel): SimpleResult =
         mediaUseCase.refreshDetailsNowIfMissing(id).andThenTry {
-            val serverUrl = serverUseCase.getServerUrl()!!
+            authenticationUseCase.authenticationStatus()
+            val serverUrl = resolveHttpServerUrl()
             val remotePath = remoteMediaUseCase.observeRemoteMediaItemDetails(id.value)
                 .firstOrNull()?.imagePath?.deserializePaths?.firstOrNull()
-            val fullFileName = remotePath?.substringAfterLast("/")
-
+            val destination = DownloadDestinationResolver.resolve(
+                remotePath = remotePath,
+                fallbackId = id.value,
+                isVideo = id.isVideo,
+            )
             val url = id.fullResUri(serverUrl)
-            val isVideo = id.isVideo
-            val fileName = fullFileName?.substringBeforeLast(".") ?: id.value
-            val extension = fullFileName?.substringAfterLast(".").orEmpty()
+            require(url.isHttpUrl()) { "Download URL must use HTTP or HTTPS: $url" }
+
             val request = DownloadManager.Request(Uri.parse(url))
                 .setAllowedNetworkTypes(NETWORK_WIFI or NETWORK_MOBILE)
                 .setAllowedOverRoaming(true)
-                .setTitle(fileName)
-                .setMimeType(isVideo.mimeType)
+                .setTitle(destination.title)
+                .setDescription("$DIRECTORY_DCIM/${DownloadDestinationResolver.RESTORED_FOLDER}")
+                .setMimeType(destination.mimeType)
                 .setNotificationVisibility(VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(
                     DIRECTORY_DCIM,
-                    fileName.path(isVideo, extension)
+                    destination.subPath,
                 )
 
             val authenticatedRequest = authenticationHeadersUseCase.headers(url)
@@ -119,6 +124,16 @@ internal class DownloadUseCase @Inject constructor(
             val downloadId = downloadManager.enqueue(authenticatedRequest)
             downloadingRepository.setDownloading(MediaId(id.value), DownloadId(downloadId))
         }
+
+    private fun resolveHttpServerUrl(): String {
+        val active = serverUseCase.getActiveServerUrl()?.trim()?.takeIf { it.isHttpUrl() }
+        val fallback = serverUseCase.getServerUrl()?.trim()?.takeIf { it.isHttpUrl() }
+        return (active ?: fallback)?.removeSuffix("/")
+            ?: throw IllegalStateException("No HTTP or HTTPS server URL configured")
+    }
+
+    private fun String.isHttpUrl(): Boolean =
+        startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
 
     override suspend fun getDownloading(): Set<String> = asyncReturn {
         downloadingRepository.getAll().executeAsList().toSet()
@@ -150,10 +165,6 @@ internal class DownloadUseCase @Inject constructor(
                 }
             }
         }
-
-    private val Boolean.mimeType get() = if (this) "video/*" else "image/*"
-    private fun String.path(isVideo: Boolean, extension: String) =
-        "${File.separator}$this." + (extension.ifEmpty { if (isVideo) "mp4" else "jpg" })
 
     private companion object {
         val QUEUING = DownloadId(-1)
