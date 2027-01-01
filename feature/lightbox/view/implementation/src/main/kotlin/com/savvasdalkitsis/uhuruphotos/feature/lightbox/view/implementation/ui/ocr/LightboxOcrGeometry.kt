@@ -79,6 +79,7 @@ object LightboxOcrGeometry {
         blocks: List<LightboxOcrBlockState>,
         imageBounds: Rect,
     ): List<ProjectedOcrBlock> {
+        if (!imageBounds.width.isFinite() || !imageBounds.height.isFinite()) return emptyList()
         if (imageBounds.width <= 0f || imageBounds.height <= 0f) return emptyList()
         return blocks.mapNotNull { block -> projectBlock(block, imageBounds) }
     }
@@ -135,7 +136,9 @@ object LightboxOcrGeometry {
             bottomRight = projectPoint(block.bottomRight, imageBounds),
             bottomLeft = projectPoint(block.bottomLeft, imageBounds),
         )
-        return projected.takeIf { it.width > 0f && it.height > 0f }
+        return projected.takeIf {
+            it.width.isFinite() && it.height.isFinite() && it.width > 0f && it.height > 0f
+        }
     }
 
     private fun projectPoint(point: LightboxOcrPointState, bounds: Rect) = Offset(

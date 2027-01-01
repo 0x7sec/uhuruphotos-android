@@ -22,6 +22,8 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isFinite
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -31,8 +33,15 @@ import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.s
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrSelectionRangeState
 import com.savvasdalkitsis.uhuruphotos.feature.lightbox.view.implementation.ui.state.LightboxOcrState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomableState
+import kotlin.math.abs
+import kotlin.math.max
+
+private const val MIN_PINCH_DELTA = 0.5f
+private const val MAX_PINCH_DELTA = 2f
+private const val ZOOM_EPSILON = 0.0005f
 
 internal data class OcrTouchDimensions(
     val touchPaddingPx: Float,
@@ -134,6 +143,7 @@ private suspend fun AwaitPointerEventScope.trackSelectionOrZoomGesture(
     onExitOverlay: () -> Unit,
 ) {
     val touchSlop = viewConfiguration.touchSlop
+    val multiTouch = MultiTouchAccumulator(zoomableState, scope)
     var isMultiTouch = false
     var isDragging = false
     var dragAnchor: LightboxOcrCursorState? = null
@@ -144,7 +154,7 @@ private suspend fun AwaitPointerEventScope.trackSelectionOrZoomGesture(
         val pressed = event.changes.filter(PointerInputChange::pressed)
         if (pressed.size >= 2) {
             isMultiTouch = true
-            forwardMultiTouchToZoomable(event, zoomableState, scope)
+            multiTouch.submit(event)
             event.changes.forEach(PointerInputChange::consume)
         } else if (pressed.size == 1 && !isMultiTouch) {
             val change = pressed.first()
@@ -171,22 +181,83 @@ private suspend fun AwaitPointerEventScope.trackSelectionOrZoomGesture(
     }
 }
 
-private fun forwardMultiTouchToZoomable(
-    event: PointerEvent,
-    zoomableState: ZoomableState,
-    scope: CoroutineScope,
+private class MultiTouchAccumulator(
+    private val zoomableState: ZoomableState,
+    private val scope: CoroutineScope,
 ) {
-    val zoomChange = event.calculateZoom()
-    val panChange = event.calculatePan()
-    val centroid = event.calculateCentroid(useCurrent = true)
-    scope.launch {
-        if (zoomChange != 1f && centroid != Offset.Unspecified) {
-            zoomableState.zoomBy(zoomChange, centroid, SnapSpec())
+    private var pendingZoom = 1f
+    private var pendingPan = Offset.Zero
+    private var latestCentroid = Offset.Unspecified
+    private var drainJob: Job? = null
+
+    fun submit(event: PointerEvent) {
+        val zoomChange = event.calculateZoom()
+        if (zoomChange.isFinite() && zoomChange > 0f) {
+            pendingZoom = (pendingZoom * zoomChange).coerceIn(MIN_PINCH_DELTA, MAX_PINCH_DELTA)
         }
-        if (panChange != Offset.Zero) {
-            zoomableState.panBy(panChange, SnapSpec())
+        val panChange = event.calculatePan()
+        if (panChange.isFinite) {
+            pendingPan += panChange
+        }
+        val centroid = event.calculateCentroid(useCurrent = true)
+        if (centroid.isSpecified && centroid.isFinite) {
+            latestCentroid = centroid
+        }
+        scheduleDrain()
+    }
+
+    private fun scheduleDrain() {
+        if (drainJob?.isActive == true) return
+        drainJob = scope.launch {
+            while (hasPending()) {
+                val zoom = pendingZoom
+                val pan = pendingPan
+                val centroid = latestCentroid
+                pendingZoom = 1f
+                pendingPan = Offset.Zero
+                applyMultiTouchTransform(zoomableState, zoom, pan, centroid)
+            }
         }
     }
+
+    private fun hasPending(): Boolean =
+        abs(pendingZoom - 1f) > ZOOM_EPSILON || pendingPan != Offset.Zero
+}
+
+internal suspend fun applyMultiTouchTransform(
+    zoomableState: ZoomableState,
+    zoomChange: Float,
+    panChange: Offset,
+    centroid: Offset,
+) {
+    val targetZoom = computeSafeTargetZoom(zoomableState, zoomChange)
+    if (targetZoom != null && centroid.isSpecified && centroid.isFinite) {
+        zoomableState.zoomTo(targetZoom, centroid, SnapSpec())
+    }
+    if (panChange != Offset.Zero && panChange.isFinite) {
+        zoomableState.panBy(panChange, SnapSpec())
+    }
+}
+
+internal fun computeSafeTargetZoom(
+    zoomableState: ZoomableState,
+    zoomChange: Float,
+): Float? {
+    if (!zoomChange.isFinite() || zoomChange <= 0f || zoomChange == 1f) return null
+    val transformation = zoomableState.contentTransformation
+    if (!transformation.isSpecified) return null
+    val currentScale = max(transformation.scale.scaleX, transformation.scale.scaleY)
+    val initialScale = max(
+        transformation.scaleMetadata.initialScale.scaleX,
+        transformation.scaleMetadata.initialScale.scaleY,
+    )
+    if (!currentScale.isFinite() || currentScale <= 0f) return null
+    if (!initialScale.isFinite() || initialScale <= 0f) return null
+    val minZoom = initialScale * zoomableState.zoomSpec.minimum.factor
+    val maxZoom = max(minZoom, zoomableState.zoomSpec.maximum.factor)
+    val target = (currentScale * zoomChange.coerceIn(MIN_PINCH_DELTA, MAX_PINCH_DELTA))
+        .coerceIn(minZoom, maxZoom)
+    return target.takeIf { it.isFinite() && it > 0f && abs(it - currentScale) > ZOOM_EPSILON }
 }
 
 private fun handleOcrTap(
