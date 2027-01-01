@@ -11,6 +11,7 @@ dependencies {
             libs.bundles.autodagger,
             libs.hilt,
             libs.kotlinx.coroutines,
+            libs.okhttp,
             libs.sqldelight.coroutines,
             project(":feature:auth:domain:api"),
             project(":feature:db:domain:api"),
@@ -26,6 +27,7 @@ dependencies {
     testImplementation(
             libs.bundles.test,
             libs.robolectric,
+            libs.sqldelight.adapters,
             libs.sqldelight.sqlite,
     )
     ksp libs.autodagger.ksp

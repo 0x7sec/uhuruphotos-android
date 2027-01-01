@@ -17,15 +17,17 @@ package com.savvasdalktsis.uhuruphotos.feature.download.domain.implementation.us
 
 import android.app.DownloadManager
 import android.database.Cursor
+import app.cash.sqldelight.adapter.primitive.IntColumnAdapter
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.model.AuthStatusModel
-import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.AuthenticationHeadersUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.AuthenticationUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.auth.domain.api.usecase.ServerUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.Database
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.lightbox.LightboxDetails
+import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.lightbox.LightboxDetailsQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.download.DownloadingMediaItemsQueries
 import com.savvasdalkitsis.uhuruphotos.feature.db.domain.api.media.remote.RemoteMediaItemDetails
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaIdModel.RemoteIdModel
@@ -33,6 +35,7 @@ import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.Med
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.model.MediaOperationResultModel
 import com.savvasdalkitsis.uhuruphotos.feature.media.common.domain.api.usecase.MediaUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.model.Md5Hash
+import com.savvasdalkitsis.uhuruphotos.feature.media.local.domain.api.usecase.LocalMediaUseCase
 import com.savvasdalkitsis.uhuruphotos.feature.media.remote.domain.api.usecase.RemoteMediaUseCase
 import com.savvasdalktsis.uhuruphotos.feature.download.domain.implementation.repository.DownloadId
 import com.savvasdalktsis.uhuruphotos.feature.download.domain.implementation.repository.DownloadingRepository
@@ -41,43 +44,79 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadow.api.Shadow
-import org.robolectric.shadows.ShadowDownloadManager
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 class DownloadUseCaseTest {
 
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).apply { Database.Schema.create(this) }
     private val repository = DownloadingRepository(DownloadingMediaItemsQueries(driver))
+    private val lightboxDetailsQueries = LightboxDetailsQueries(
+        driver,
+        LightboxDetails.Adapter(IntColumnAdapter, IntColumnAdapter),
+    )
     private val downloadManager = mockk<DownloadManager>()
     private val mediaUseCase = mockk<MediaUseCase>()
+    private val localMediaUseCase = mockk<LocalMediaUseCase>(relaxed = true) {
+        coEvery { refreshLocalMediaItem(any(), any()) } returns Ok(Unit)
+    }
     private val remoteMediaUseCase = mockk<RemoteMediaUseCase>()
     private val authenticationUseCase = mockk<AuthenticationUseCase> {
         coEvery { authenticationStatus() } returns AuthStatusModel.AuthenticatedModel
     }
-    private val authenticationHeadersUseCase = mockk<AuthenticationHeadersUseCase>()
-    private val serverUseCase = mockk<ServerUseCase>()
+    private val serverUseCase = mockk<ServerUseCase>(relaxed = true)
+
+    private var requestedUrls = mutableListOf<String>()
+    private var httpHandler: (String) -> Response = { url ->
+        okResponse(url, byteArrayOf(1, 2, 3, 4))
+    }
+    private val okHttpClient = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val url = chain.request().url.toString()
+            requestedUrls += url
+            httpHandler(url)
+        }
+        .build()
+
+    private var lastSavedDestination: DownloadDestination? = null
+    private var lastSavedBytes: ByteArray? = null
+    private var nextSavedResult = SavedRestoredMedia(
+        mediaStoreId = 901L,
+        localPath = "/storage/emulated/0/DCIM/Restored/hq934an1_page-0001.jpg",
+    )
+    private val mediaWriter = RestoredMediaWriter { stream, destination, _ ->
+        lastSavedDestination = destination
+        lastSavedBytes = stream.readBytes()
+        nextSavedResult
+    }
+
     private val underTest = DownloadUseCase(
-        downloadManager,
-        repository,
-        mediaUseCase,
-        remoteMediaUseCase,
-        authenticationUseCase,
-        authenticationHeadersUseCase,
-        serverUseCase,
+        downloadManager = downloadManager,
+        downloadingRepository = repository,
+        mediaUseCase = mediaUseCase,
+        localMediaUseCase = localMediaUseCase,
+        remoteMediaUseCase = remoteMediaUseCase,
+        lightboxDetailsQueries = lightboxDetailsQueries,
+        authenticationUseCase = authenticationUseCase,
+        serverUseCase = serverUseCase,
+        okHttpClient = okHttpClient,
+        mediaWriter = mediaWriter,
     )
 
     @Test
@@ -123,75 +162,98 @@ class DownloadUseCaseTest {
     }
 
     @Test
-    fun `downloads Windows backed photo over active HTTP URL into DCIM Restored folder`() = runBlocking {
+    fun `downloads photo into DCIM Restored, updates local path, indexes media, and clears downloading`() = runBlocking {
         val id = RemoteIdModel("abc123", false, MediaItemHashModel(Md5Hash("abc123"), 1))
         val detailsRow = mockk<RemoteMediaItemDetails>(relaxed = true) {
             every { imagePath } returns """D:\PHV_Backup\mukhlasg7\web\hq934an1_page-0001.jpg"""
         }
-        val requestSlot = slot<DownloadManager.Request>()
         coEvery { mediaUseCase.refreshDetailsNowIfMissing(id) } returns Ok(MediaOperationResultModel.SKIPPED)
         every { remoteMediaUseCase.observeRemoteMediaItemDetails("abc123") } returns flowOf(detailsRow)
-        every { serverUseCase.getActiveServerUrl() } returns "http://192.168.1.50:8000/"
+        every { serverUseCase.getActiveServerUrl() } returns "http://192.168.100.232:8000/"
         every { serverUseCase.getServerUrl() } returns "https://librephotos-2917.0x7sec.com"
-        every { authenticationHeadersUseCase.headers("http://192.168.1.50:8000/media/photos/abc123") } returns setOf(
-            "Authorization" to "Bearer fresh-token",
-        )
-        every { downloadManager.enqueue(capture(requestSlot)) } returns 42L
+        every { serverUseCase.getPublicServerUrl() } returns "https://librephotos-2917.0x7sec.com"
 
         underTest.scheduleMediaDownload(listOf(id))
 
-        assertTrue(requestSlot.isCaptured)
-        val shadow = Shadow.extract<ShadowDownloadManager.ShadowRequest>(requestSlot.captured)
-        assertEquals("http://192.168.1.50:8000/media/photos/abc123", shadow.uri.toString())
-        assertEquals("hq934an1_page-0001.jpg", shadow.title.toString())
-        assertEquals("image/jpeg", shadow.mimeType)
-        val destinationPath = shadow.destination.path.orEmpty().replace('\\', '/')
-        assertTrue(
-            "Expected DCIM/Restored destination but was $destinationPath",
-            destinationPath.endsWith("/DCIM/Restored/hq934an1_page-0001.jpg"),
+        assertEquals(listOf("http://192.168.100.232:8000/media/photos/abc123"), requestedUrls)
+        assertEquals(
+            DownloadDestination(
+                title = "hq934an1_page-0001.jpg",
+                subPath = "Restored/hq934an1_page-0001.jpg",
+                mimeType = "image/jpeg",
+            ),
+            lastSavedDestination,
         )
-        assertEquals(setOf("abc123"), underTest.getDownloading())
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), lastSavedBytes)
+        assertEquals(
+            "/storage/emulated/0/DCIM/Restored/hq934an1_page-0001.jpg",
+            lightboxDetailsQueries.get("abc123").executeAsOneOrNull()?.localPaths,
+        )
+        assertEquals(emptySet<String>(), underTest.getDownloading())
         coVerify(exactly = 1) { authenticationUseCase.authenticationStatus() }
+        coVerify(exactly = 1) { localMediaUseCase.refreshLocalMediaItem(901L, false) }
     }
 
     @Test
-    fun `falls back to public HTTPS server URL and handles videos cleanly`() = runBlocking {
+    fun `falls back to public HTTPS server when local server times out`() = runBlocking {
         val id = RemoteIdModel("vid99", true, MediaItemHashModel(Md5Hash("vid99"), 1))
         val detailsRow = mockk<RemoteMediaItemDetails>(relaxed = true) {
             every { imagePath } returns "/data/photos/2026/clip.MOV"
         }
-        val requestSlot = slot<DownloadManager.Request>()
+        nextSavedResult = SavedRestoredMedia(
+            mediaStoreId = 902L,
+            localPath = "/storage/emulated/0/DCIM/Restored/clip.mov",
+        )
         coEvery { mediaUseCase.refreshDetailsNowIfMissing(id) } returns Ok(MediaOperationResultModel.SKIPPED)
         every { remoteMediaUseCase.observeRemoteMediaItemDetails("vid99") } returns flowOf(detailsRow)
-        every { serverUseCase.getActiveServerUrl() } returns null
-        every { serverUseCase.getServerUrl() } returns "https://librephotos-2917.0x7sec.com/"
-        every { authenticationHeadersUseCase.headers("https://librephotos-2917.0x7sec.com/media/photos/vid99.mp4") } returns setOf(
-            "Authorization" to "Bearer token-2",
-        )
-        every { downloadManager.enqueue(capture(requestSlot)) } returns 77L
+        every { serverUseCase.getActiveServerUrl() } returns "http://192.168.100.232:8000"
+        every { serverUseCase.getServerUrl() } returns "http://192.168.100.232:8000"
+        every { serverUseCase.getPublicServerUrl() } returns "https://librephotos-2917.0x7sec.com"
+        httpHandler = { url ->
+            if (url.startsWith("http://192.168.100.232")) {
+                throw IOException("failed to connect after 20000ms")
+            }
+            okResponse(url, byteArrayOf(9, 8, 7))
+        }
 
         underTest.scheduleMediaDownload(listOf(id))
 
-        val shadow = Shadow.extract<ShadowDownloadManager.ShadowRequest>(requestSlot.captured)
-        assertEquals("https://librephotos-2917.0x7sec.com/media/photos/vid99.mp4", shadow.uri.toString())
-        assertEquals("clip.mov", shadow.title.toString())
-        assertEquals("video/quicktime", shadow.mimeType)
-        val destinationPath = shadow.destination.path.orEmpty().replace('\\', '/')
-        assertTrue(destinationPath.endsWith("/DCIM/Restored/clip.mov"))
+        assertEquals(
+            listOf(
+                "http://192.168.100.232:8000/media/photos/vid99.mp4",
+                "https://librephotos-2917.0x7sec.com/media/photos/vid99.mp4",
+            ),
+            requestedUrls,
+        )
+        assertEquals(
+            "/storage/emulated/0/DCIM/Restored/clip.mov",
+            lightboxDetailsQueries.get("vid99").executeAsOneOrNull()?.localPaths,
+        )
+        assertEquals(emptySet<String>(), underTest.getDownloading())
+        coVerify(exactly = 1) { localMediaUseCase.refreshLocalMediaItem(902L, true) }
     }
 
     @Test
-    fun `clears downloading state when server URL is not HTTP or HTTPS`() = runBlocking {
+    fun `clears downloading state when server URL is invalid or download fails`() = runBlocking {
         val id = RemoteIdModel("bad1", false, MediaItemHashModel(Md5Hash("bad1"), 1))
         coEvery { mediaUseCase.refreshDetailsNowIfMissing(id) } returns Ok(MediaOperationResultModel.SKIPPED)
         every { serverUseCase.getActiveServerUrl() } returns """D:\PHV_Backup\mukhlasg7"""
         every { serverUseCase.getServerUrl() } returns """D:\PHV_Backup\mukhlasg7"""
+        every { serverUseCase.getPublicServerUrl() } returns null
 
         underTest.scheduleMediaDownload(listOf(id))
 
         assertEquals(emptySet<String>(), underTest.getDownloading())
-        verify(exactly = 0) { downloadManager.enqueue(any()) }
+        assertEquals(emptyList<String>(), requestedUrls)
     }
+
+    private fun okResponse(url: String, bytes: ByteArray): Response = Response.Builder()
+        .request(okhttp3.Request.Builder().url(url).build())
+        .protocol(Protocol.HTTP_1_1)
+        .code(200)
+        .message("OK")
+        .body(bytes.toResponseBody("application/octet-stream".toMediaType()))
+        .build()
 
     private fun cursorOf(vararg ids: Long): Cursor {
         val rows = ids.iterator()

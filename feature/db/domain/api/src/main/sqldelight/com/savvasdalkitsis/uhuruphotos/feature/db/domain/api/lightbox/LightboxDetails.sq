@@ -44,6 +44,12 @@ SET formattedDatetime = :formattedDateTime,
 WHERE
     md5 = :md5;
 
+updateLocalPath:
+UPDATE lightboxDetails
+SET localPaths = :localPaths
+WHERE
+    md5 = :md5;
+
 updateRemote:
 UPDATE lightboxDetails
 SET formattedDatetime = :formattedDateTime,
