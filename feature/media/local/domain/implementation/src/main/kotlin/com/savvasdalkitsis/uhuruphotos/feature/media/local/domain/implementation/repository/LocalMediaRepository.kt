@@ -105,16 +105,24 @@ class LocalMediaRepository @Inject constructor(
             val videos = localMediaService.getVideos() - cameraVideos.toSet()
             (cameraItems + photos + videos)
                 .processAndInsertItems(onProgressChange = onProgressChange)
-        } else if (camera != null) {
-            cameraItems.processAndInsertItems(
-                bucketId = camera,
-                onProgressChange = onProgressChange,
-            )
         } else {
-            cameraItems.processAndInsertItems(
-                onProgressChange = onProgressChange,
-                removeMissingItems = false,
-            )
+            refreshCameraAndRestored(camera, cameraItems, onProgressChange)
+        }
+    }
+
+    private suspend fun refreshCameraAndRestored(
+        camera: Int?,
+        cameraItems: List<LocalMediaStoreServiceItem>,
+        onProgressChange: suspend (current: Int, total: Int) -> Unit,
+    ) {
+        cameraItems.processAndInsertItems(
+            bucketId = camera,
+            onProgressChange = onProgressChange,
+            removeMissingItems = camera != null,
+        )
+        val restored = localMediaService.getRestoredBucketId()
+        if (restored != null && restored != camera) {
+            refreshFolder(restored)
         }
     }
 
@@ -215,66 +223,42 @@ class LocalMediaRepository @Inject constructor(
         )
     }
 
-    private fun Long.toDateString(): String =
-        dateTimeFormat.print(this)
+    private fun Long.toDateString(): String = dateTimeFormat.print(this)
 
-    fun clearAll() {
-        localMediaItemDetailsQueries.clearAll()
-    }
+    fun clearAll() = localMediaItemDetailsQueries.clearAll()
 
     suspend fun refreshItem(id: Long, video: Boolean) = runCatchingWithLog {
-        val items = when {
-            video -> localMediaService.getVideosForId(id)
-            else -> localMediaService.getPhotosForId(id)
-        }
+        val items = if (video) localMediaService.getVideosForId(id) else localMediaService.getPhotosForId(id)
         if (items.isEmpty()) {
             removeItemsFromDb(id)
         } else {
-            items.processAndInsertItems(
-                removeMissingItems = false,
-                forceProcess = true,
-            )
+            items.processAndInsertItems(removeMissingItems = false, forceProcess = true)
         }
     }.simple()
 
-    fun observeItem(id: Long): Flow<LocalMediaItemDetails> =
-        localMediaItemDetailsQueries.getItem(id)
-            .asFlow().mapToOneNotNull(Dispatchers.IO).distinctUntilChanged()
+    fun observeItem(id: Long): Flow<LocalMediaItemDetails> = localMediaItemDetailsQueries.getItem(id)
+        .asFlow().mapToOneNotNull(Dispatchers.IO).distinctUntilChanged()
 
-    suspend fun getItem(id: Long): LocalMediaItemDetails? =
-        localMediaItemDetailsQueries.getItem(id).awaitSingleOrNull()
+    suspend fun getItem(id: Long): LocalMediaItemDetails? = localMediaItemDetailsQueries.getItem(id).awaitSingleOrNull()
 
     fun deletePhotos(vararg ids: Long) = runCatchingWithLog {
-        if (localMediaService.deletePhotos(*ids) > 0) {
-            removeItemsFromDb(*ids)
-        } else {
-            throw LocalMediaDeletionException(*ids)
-        }
-     }.simple()
+        if (localMediaService.deletePhotos(*ids) > 0) removeItemsFromDb(*ids) else throw LocalMediaDeletionException(*ids)
+    }.simple()
 
     fun deleteVideos(vararg ids: Long) = runCatchingWithLog {
-        if (localMediaService.deleteVideos(*ids) > 0) {
-            removeItemsFromDb(*ids)
-        } else {
-            throw LocalMediaDeletionException(*ids)
-        }
-     }.simple()
+        if (localMediaService.deleteVideos(*ids) > 0) removeItemsFromDb(*ids) else throw LocalMediaDeletionException(*ids)
+    }.simple()
 
     fun removeItemsFromDb(vararg ids: Long) {
         localMediaItemDetailsQueries.delete(ids.toList())
         localMediaThumbnails.delete(*ids)
     }
 
-
     fun markLocalMediaSyncedBefore(synced: Boolean) = preferences.set(keyLocalSyncedBefore, synced)
 
-    fun hasLocalMediaBeenSyncedBefore(): Boolean =
-        // true by default for users that had the app before this was introduced
-        // will be set to false during Welcome
-        preferences.get(keyLocalSyncedBefore, true)
+    fun hasLocalMediaBeenSyncedBefore(): Boolean = preferences.get(keyLocalSyncedBefore, true)
 
     private val Photo.bitmap get() = localMediaThumbnails.bitmap(this)
-
     private val Video.bitmap get() = localMediaThumbnails.bitmap(this)
 
     private val Bitmap.palette get() = try {
@@ -296,7 +280,7 @@ class LocalMediaRepository @Inject constructor(
     private fun LocalMediaStoreServiceItem.tryPalette(bitmap: (Uri) -> Bitmap?): Int = try {
         bitmap(contentUri)
     } catch (e: Exception) {
-        log(e) { "Could not extract frame from item at $contentUri"}
+        log(e) { "Could not extract frame from item at $contentUri" }
         null
     }?.palette ?: Color.rgb(231, 231, 231)
 }

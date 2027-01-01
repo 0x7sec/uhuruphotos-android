@@ -183,6 +183,12 @@ class LocalMediaService @Inject constructor(
         }
     }
 
+    suspend fun getRestoredBucketId(): Int? {
+        val path = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
+            .absolutePath.trim() + "/Restored"
+        return queryBucket(path).entries.firstOrNull { (_, name) -> name == "Restored" }?.key
+    }
+
     private suspend fun queryBucket(
         path: String
     ): Map<Int, String> {

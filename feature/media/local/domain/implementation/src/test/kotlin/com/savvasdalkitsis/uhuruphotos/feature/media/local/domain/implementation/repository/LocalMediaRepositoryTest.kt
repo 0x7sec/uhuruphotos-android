@@ -44,6 +44,7 @@ class LocalMediaRepositoryTest {
     private val service: LocalMediaService = mockk {
         coEvery { getPhotosForBucket(7) } returns listOf(photo(1))
         coEvery { getVideosForBucket(7) } returns emptyList()
+        coEvery { getRestoredBucketId() } returns null
     }
     private val folders: LocalMediaFolderRepository = mockk {
         coEvery { getDefaultLocalFolderId() } returns 7

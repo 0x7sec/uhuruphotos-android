@@ -58,6 +58,7 @@ class LocalMediaRepositorySyncTest {
     private val service: LocalMediaService = mockk {
         coEvery { getPhotosForBucket(7) } returns listOf(vanished, present)
         coEvery { getVideosForBucket(7) } returns emptyList()
+        coEvery { getRestoredBucketId() } returns null
     }
     private val folders: LocalMediaFolderRepository = mockk {
         coEvery { getDefaultLocalFolderId() } returns 7
@@ -116,5 +117,22 @@ class LocalMediaRepositorySyncTest {
         underTest.refresh()
 
         assertEquals("2024-05-06", queries.getItem(3).executeAsOne().dateTaken)
+    }
+
+    @Test
+    fun `scans restored folder during camera-only refresh so restored items stay synced`() = runTest {
+        mockkStatic(Color::class)
+        every { Color.rgb(any<Int>(), any<Int>(), any<Int>()) } returns 0
+        val restored = Photo(9, "restored.jpg", 0, 88, "Restored", 1, 1, 1, mockk<Uri>(), "", null)
+        coEvery { service.getRestoredBucketId() } returns 88
+        coEvery { service.getPhotosForBucket(88) } returns listOf(restored)
+        coEvery { service.getVideosForBucket(88) } returns emptyList()
+        every { contentResolver.openInputStream(restored.contentUri) } answers {
+            ByteArrayInputStream(byteArrayOf(4, 5, 6))
+        }
+
+        underTest.refresh()
+
+        assertEquals(setOf(present.id, restored.id), queries.getExistingIds().executeAsList().toSet())
     }
 }
